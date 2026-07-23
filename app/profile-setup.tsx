@@ -1,0 +1,842 @@
+import { useState } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
+import { router } from 'expo-router';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Text } from '@/src/components/ui/Text';
+import { Card } from '@/src/components/ui/Card';
+import { Button } from '@/src/components/ui/Button';
+import { Input } from '@/src/components/ui/Input';
+import { Badge } from '@/src/components/ui/Badge';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ArrowLeft, ArrowRight, Check, User, MapPin, Briefcase,
+  GraduationCap, Building2, Wrench, Award, FileText, Globe,
+  ChevronRight, Plus, Trash2, X,
+} from 'lucide-react-native';
+import { useAuthStore } from '@/src/store/authStore';
+import {
+  useEducation, useSaveEducation, useDeleteEducation,
+  useWorkExperience, useSaveWorkExperience, useDeleteWorkExperience,
+  useUserSkills, useAddSkill, useDeleteSkill,
+  useCertificates, useSaveCertificate, useDeleteCertificate,
+  useUpdateProfile,
+} from '@/src/hooks/useJobSeeker';
+import {
+  personalInfoSchema, addressSchema, professionalInfoSchema,
+  educationSchema, workExperienceSchema, skillSchema, certificateSchema,
+  portfolioSchema,
+} from '@/src/features/job-seeker/schemas';
+import type { SkillLevel } from '@/src/types';
+
+type Step = 'personal' | 'address' | 'professional' | 'education' | 'experience' | 'skills' | 'certificates' | 'portfolio';
+
+const steps: { id: Step; label: string; icon: typeof User }[] = [
+  { id: 'personal', label: 'Personal', icon: User },
+  { id: 'address', label: 'Address', icon: MapPin },
+  { id: 'professional', label: 'Professional', icon: Briefcase },
+  { id: 'education', label: 'Education', icon: GraduationCap },
+  { id: 'experience', label: 'Experience', icon: Building2 },
+  { id: 'skills', label: 'Skills', icon: Wrench },
+  { id: 'certificates', label: 'Certificates', icon: Award },
+  { id: 'portfolio', label: 'Portfolio', icon: Globe },
+];
+
+export default function ProfileSetupScreen() {
+  const [currentStep, setCurrentStep] = useState<Step>('personal');
+  const user = useAuthStore((s) => s.user);
+  const profile = useAuthStore((s) => s.profile);
+  const updateProfile = useUpdateProfile();
+
+  const stepIndex = steps.findIndex((s) => s.id === currentStep);
+  const isFirstStep = stepIndex === 0;
+  const isLastStep = stepIndex === steps.length - 1;
+
+  const handleNext = () => {
+    if (isLastStep) {
+      router.replace('/(tabs)');
+    } else {
+      setCurrentStep(steps[stepIndex + 1].id);
+    }
+  };
+
+  const handlePrev = () => {
+    if (!isFirstStep) {
+      setCurrentStep(steps[stepIndex - 1].id);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} hitSlop={8}>
+          <ArrowLeft size={24} color="#0F172A" strokeWidth={2} />
+        </Pressable>
+        <Text variant="h4" weight="bold" className="text-neutral-900 ml-3">Profile Setup</Text>
+      </View>
+
+      {/* Step indicator */}
+      <View style={styles.stepIndicator}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 20 }}>
+          {steps.map((step, i) => {
+            const isActive = step.id === currentStep;
+            const isCompleted = i < stepIndex;
+            return (
+              <Pressable key={step.id} onPress={() => setCurrentStep(step.id)} style={[styles.stepChip, isActive && styles.stepChipActive, isCompleted && styles.stepChipCompleted]}>
+                <step.icon size={16} color={isActive ? '#2563EB' : isCompleted ? '#22C55E' : '#94A3B8'} strokeWidth={2} />
+                <Text variant="caption" weight="medium" className={isActive ? 'text-primary-600' : isCompleted ? 'text-success-600' : 'text-neutral-400'}>{step.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {currentStep === 'personal' && <PersonalStep />}
+        {currentStep === 'address' && <AddressStep />}
+        {currentStep === 'professional' && <ProfessionalStep />}
+        {currentStep === 'education' && <EducationStep />}
+        {currentStep === 'experience' && <ExperienceStep />}
+        {currentStep === 'skills' && <SkillsStep />}
+        {currentStep === 'certificates' && <CertificatesStep />}
+        {currentStep === 'portfolio' && <PortfolioStep />}
+      </ScrollView>
+
+      {/* Bottom navigation */}
+      <View style={styles.bottomBar}>
+        {!isFirstStep ? (
+          <Button variant="outline" onPress={handlePrev} className="mr-3">
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <ArrowLeft size={18} color="#2563EB" strokeWidth={2} />
+              <Text variant="label" weight="medium" className="text-primary-600 ml-2">Back</Text>
+            </View>
+          </Button>
+        ) : null}
+        <Button variant="primary" size="lg" className="flex-1" loading={updateProfile.isPending} onPress={handleNext}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text variant="label" weight="semiBold" className="text-white mr-2">{isLastStep ? 'Finish' : 'Continue'}</Text>
+            <ArrowRight size={18} color="#fff" strokeWidth={2} />
+          </View>
+        </Button>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+// ---- Personal Info Step ----
+function PersonalStep() {
+  const profile = useAuthStore((s) => s.profile);
+  const updateProfile = useUpdateProfile();
+  const [saved, setSaved] = useState(false);
+
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(personalInfoSchema),
+    defaultValues: {
+      first_name: profile?.first_name ?? '',
+      last_name: profile?.last_name ?? '',
+      date_of_birth: profile?.date_of_birth ?? '',
+      gender: (profile?.gender as 'male' | 'female' | 'other' | undefined) ?? undefined,
+      nationality: profile?.nationality ?? '',
+      bio: profile?.bio ?? '',
+    },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!profile) return;
+    try {
+      await updateProfile.mutateAsync({ id: profile.id, ...values });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  return (
+    <View style={styles.stepContent}>
+      <Text variant="h4" weight="bold" className="text-neutral-900 mb-1">Personal Information</Text>
+      <Text variant="body" className="text-neutral-500 mb-5">Tell us about yourself</Text>
+
+      {saved ? (
+        <View style={styles.savedBanner}><Check size={16} color="#22C55E" strokeWidth={2.5} /><Text variant="caption" className="text-success-700 ml-2">Saved successfully</Text></View>
+      ) : null}
+
+      <View style={styles.formGap}>
+        <Controller control={control} name="first_name" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="First Name" placeholder="John" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+        )} />
+        <Controller control={control} name="last_name" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Last Name" placeholder="Doe" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+        )} />
+        <Controller control={control} name="date_of_birth" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="Date of Birth (YYYY-MM-DD)" placeholder="1995-06-15" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+        )} />
+        <Controller control={control} name="gender" render={({ field: { onChange, value } }) => (
+          <View>
+            <Text variant="label" weight="medium" className="text-neutral-700 mb-2">Gender</Text>
+            <View style={styles.chipRow}>
+              {(['male', 'female', 'other'] as const).map((g) => (
+                <Pressable key={g} onPress={() => onChange(g)} style={[styles.chip, value === g && styles.chipActive]}>
+                  <Text variant="label" weight="medium" className={value === g ? 'text-primary-600' : 'text-neutral-500'}>{g.charAt(0).toUpperCase() + g.slice(1)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )} />
+        <Controller control={control} name="nationality" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="Nationality" placeholder="e.g. American" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+        )} />
+        <Controller control={control} name="bio" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="Bio / About Me" placeholder="Tell us about yourself..." value={value ?? ''} onChangeText={onChange} onBlur={onBlur} multiline numberOfLines={4} style={{ minHeight: 80 }} />
+        )} />
+      </View>
+
+      <Button variant="outline" className="mt-4" onPress={onSubmit} loading={updateProfile.isPending}>
+        <Text variant="label" weight="medium" className="text-primary-600">Save Changes</Text>
+      </Button>
+    </View>
+  );
+}
+
+// ---- Address Step ----
+function AddressStep() {
+  const profile = useAuthStore((s) => s.profile);
+  const updateProfile = useUpdateProfile();
+  const [saved, setSaved] = useState(false);
+
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(addressSchema),
+    defaultValues: {
+      country: profile?.country ?? '',
+      province: profile?.province ?? '',
+      district: profile?.district ?? '',
+      sector: profile?.sector ?? '',
+      address: profile?.address ?? '',
+    },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!profile) return;
+    try {
+      await updateProfile.mutateAsync({ id: profile.id, ...values });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  return (
+    <View style={styles.stepContent}>
+      <Text variant="h4" weight="bold" className="text-neutral-900 mb-1">Address Information</Text>
+      <Text variant="body" className="text-neutral-500 mb-5">Where are you located?</Text>
+
+      {saved ? <View style={styles.savedBanner}><Check size={16} color="#22C55E" strokeWidth={2.5} /><Text variant="caption" className="text-success-700 ml-2">Saved successfully</Text></View> : null}
+
+      <View style={styles.formGap}>
+        <Controller control={control} name="country" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Country" placeholder="e.g. United States" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+        )} />
+        <Controller control={control} name="province" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="Province / State" placeholder="e.g. California" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+        )} />
+        <Controller control={control} name="district" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="District / City" placeholder="e.g. San Francisco" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+        )} />
+        <Controller control={control} name="sector" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="Sector / Neighborhood" placeholder="e.g. Mission District" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+        )} />
+        <Controller control={control} name="address" render={({ field: { onChange, onBlur, value } }) => (
+          <Input label="Current Address" placeholder="Street address" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} multiline />
+        )} />
+      </View>
+
+      <Button variant="outline" className="mt-4" onPress={onSubmit} loading={updateProfile.isPending}>
+        <Text variant="label" weight="medium" className="text-primary-600">Save Changes</Text>
+      </Button>
+    </View>
+  );
+}
+
+// ---- Professional Info Step ----
+function ProfessionalStep() {
+  const profile = useAuthStore((s) => s.profile);
+  const updateProfile = useUpdateProfile();
+  const [saved, setSaved] = useState(false);
+
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(professionalInfoSchema),
+    defaultValues: {
+      professional_title: profile?.professional_title ?? '',
+      years_of_experience: profile?.years_of_experience ?? undefined,
+      employment_status: (profile?.employment_status as 'employed' | 'unemployed' | 'freelance' | 'student' | undefined) ?? undefined,
+      preferred_job_type: (profile?.preferred_job_type as 'full_time' | 'part_time' | 'contract' | 'temporary' | 'internship' | undefined) ?? undefined,
+      preferred_work_mode: (profile?.preferred_work_mode as 'remote' | 'hybrid' | 'onsite' | undefined) ?? undefined,
+      salary_expectation_min: profile?.salary_expectation_min ?? undefined,
+      salary_expectation_max: profile?.salary_expectation_max ?? undefined,
+    },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!profile) return;
+    try {
+      await updateProfile.mutateAsync({ id: profile.id, ...values });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  return (
+    <View style={styles.stepContent}>
+      <Text variant="h4" weight="bold" className="text-neutral-900 mb-1">Professional Information</Text>
+      <Text variant="body" className="text-neutral-500 mb-5">Tell us about your career</Text>
+
+      {saved ? <View style={styles.savedBanner}><Check size={16} color="#22C55E" strokeWidth={2.5} /><Text variant="caption" className="text-success-700 ml-2">Saved successfully</Text></View> : null}
+
+      <View style={styles.formGap}>
+        <Controller control={control} name="professional_title" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Professional Title" placeholder="e.g. Senior React Developer" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+        )} />
+        <Controller control={control} name="years_of_experience" render={({ field: { onChange, value } }) => (
+          <Input label="Years of Experience" placeholder="5" value={value !== undefined ? String(value) : ''} onChangeText={(v) => onChange(v ? Number(v) : undefined)} keyboardType="numeric" />
+        )} />
+        <Controller control={control} name="employment_status" render={({ field: { onChange, value } }) => (
+          <View>
+            <Text variant="label" weight="medium" className="text-neutral-700 mb-2">Employment Status</Text>
+            <View style={styles.chipRow}>
+              {(['employed', 'unemployed', 'freelance', 'student'] as const).map((s) => (
+                <Pressable key={s} onPress={() => onChange(s)} style={[styles.chip, value === s && styles.chipActive]}>
+                  <Text variant="label" weight="medium" className={value === s ? 'text-primary-600' : 'text-neutral-500'}>{s.charAt(0).toUpperCase() + s.slice(1)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )} />
+        <Controller control={control} name="preferred_job_type" render={({ field: { onChange, value } }) => (
+          <View>
+            <Text variant="label" weight="medium" className="text-neutral-700 mb-2">Preferred Job Type</Text>
+            <View style={styles.chipRow}>
+              {(['full_time', 'part_time', 'contract', 'temporary', 'internship'] as const).map((t) => (
+                <Pressable key={t} onPress={() => onChange(t)} style={[styles.chip, value === t && styles.chipActive]}>
+                  <Text variant="caption" weight="medium" className={value === t ? 'text-primary-600' : 'text-neutral-500'}>{t.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase())}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )} />
+        <Controller control={control} name="preferred_work_mode" render={({ field: { onChange, value } }) => (
+          <View>
+            <Text variant="label" weight="medium" className="text-neutral-700 mb-2">Preferred Work Mode</Text>
+            <View style={styles.chipRow}>
+              {(['remote', 'hybrid', 'onsite'] as const).map((m) => (
+                <Pressable key={m} onPress={() => onChange(m)} style={[styles.chip, value === m && styles.chipActive]}>
+                  <Text variant="label" weight="medium" className={value === m ? 'text-primary-600' : 'text-neutral-500'}>{m.charAt(0).toUpperCase() + m.slice(1)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )} />
+        <View style={styles.formGap}>
+          <Controller control={control} name="salary_expectation_min" render={({ field: { onChange, value } }) => (
+            <Input label="Salary Expectation (Min)" placeholder="80000" value={value !== undefined ? String(value) : ''} onChangeText={(v) => onChange(v ? Number(v) : undefined)} keyboardType="numeric" />
+          )} />
+          <Controller control={control} name="salary_expectation_max" render={({ field: { onChange, value } }) => (
+            <Input label="Salary Expectation (Max)" placeholder="120000" value={value !== undefined ? String(value) : ''} onChangeText={(v) => onChange(v ? Number(v) : undefined)} keyboardType="numeric" />
+          )} />
+        </View>
+      </View>
+
+      <Button variant="outline" className="mt-4" onPress={onSubmit} loading={updateProfile.isPending}>
+        <Text variant="label" weight="medium" className="text-primary-600">Save Changes</Text>
+      </Button>
+    </View>
+  );
+}
+
+// ---- Education Step ----
+function EducationStep() {
+  const { data: education, isLoading } = useEducation();
+  const saveEducation = useSaveEducation();
+  const deleteEducation = useDeleteEducation();
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | undefined>();
+
+  const { control, handleSubmit, reset } = useForm({
+    resolver: zodResolver(educationSchema),
+    defaultValues: { institution: '', degree: '', field_of_study: '', start_date: '', end_date: '', is_current: false, description: '' },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await saveEducation.mutateAsync({
+        ...values,
+        field_of_study: values.field_of_study ?? null,
+        start_date: values.start_date ?? null,
+        end_date: values.end_date ?? null,
+        description: values.description ?? null,
+        id: editingId,
+      });
+      reset();
+      setShowForm(false);
+      setEditingId(undefined);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  if (isLoading) return <LoadingText />;
+
+  return (
+    <View style={styles.stepContent}>
+      <View style={styles.stepHeader}>
+        <View>
+          <Text variant="h4" weight="bold" className="text-neutral-900">Education</Text>
+          <Text variant="body" className="text-neutral-500">Add your educational background</Text>
+        </View>
+        <Pressable onPress={() => { setShowForm(!showForm); setEditingId(undefined); reset(); }} style={styles.addButton}>
+          <Plus size={20} color="#2563EB" strokeWidth={2} />
+        </Pressable>
+      </View>
+
+      {showForm ? (
+        <Card className="mb-4">
+          <View style={styles.formGap}>
+            <Controller control={control} name="institution" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+              <Input label="Institution" placeholder="e.g. MIT" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+            )} />
+            <Controller control={control} name="degree" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+              <Input label="Degree" placeholder="e.g. B.S. Computer Science" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+            )} />
+            <Controller control={control} name="field_of_study" render={({ field: { onChange, onBlur, value } }) => (
+              <Input label="Field of Study" placeholder="e.g. Software Engineering" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+            )} />
+            <View style={styles.formGap}>
+              <Controller control={control} name="start_date" render={({ field: { onChange, onBlur, value } }) => (
+                <Input label="Start Date" placeholder="2018-09" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} className="flex-1" />
+              )} />
+              <Controller control={control} name="end_date" render={({ field: { onChange, onBlur, value } }) => (
+                <Input label="End Date" placeholder="2022-06" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} className="flex-1" />
+              )} />
+            </View>
+            <Controller control={control} name="is_current" render={({ field: { onChange, value } }) => (
+              <Pressable onPress={() => onChange(!value)} style={styles.checkboxRow}>
+                <View style={[styles.checkbox, value && styles.checkboxActive]}>{value ? <Check size={14} color="#fff" strokeWidth={3} /> : null}</View>
+                <Text variant="label" className="text-neutral-700 ml-2">Currently studying here</Text>
+              </Pressable>
+            )} />
+            <Controller control={control} name="description" render={({ field: { onChange, onBlur, value } }) => (
+              <Input label="Description" placeholder="Additional details..." value={value ?? ''} onChangeText={onChange} onBlur={onBlur} multiline />
+            )} />
+          </View>
+          <View style={styles.formActions}>
+            <Button variant="ghost" onPress={() => { setShowForm(false); reset(); }}><Text variant="label" className="text-neutral-500">Cancel</Text></Button>
+            <Button variant="primary" onPress={onSubmit} loading={saveEducation.isPending}><Text variant="label" weight="medium" className="text-white">{editingId ? 'Update' : 'Add'}</Text></Button>
+          </View>
+        </Card>
+      ) : null}
+
+      {education && education.length > 0 ? (
+        education.map((edu) => (
+          <Card key={edu.id} className="mb-3">
+            <View style={styles.itemHeader}>
+              <View style={styles.itemIcon}><GraduationCap size={20} color="#2563EB" strokeWidth={2} /></View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text variant="label" weight="semiBold" className="text-neutral-900">{edu.degree}</Text>
+                <Text variant="caption" className="text-neutral-500">{edu.institution}</Text>
+                {edu.field_of_study ? <Text variant="caption" className="text-neutral-400">{edu.field_of_study}</Text> : null}
+                {edu.start_date ? <Text variant="caption" className="text-neutral-400 mt-1">{edu.start_date} — {edu.is_current ? 'Present' : edu.end_date ?? ''}</Text> : null}
+              </View>
+              <View style={styles.itemActions}>
+                <Pressable onPress={() => { setEditingId(edu.id); setShowForm(true); reset({ institution: edu.institution, degree: edu.degree, field_of_study: edu.field_of_study ?? '', start_date: edu.start_date ?? '', end_date: edu.end_date ?? '', is_current: edu.is_current, description: edu.description ?? '' }); }} hitSlop={8}><FileText size={16} color="#94A3B8" strokeWidth={2} /></Pressable>
+                <Pressable onPress={() => deleteEducation.mutate(edu.id)} hitSlop={8} style={{ marginLeft: 12 }}><Trash2 size={16} color="#EF4444" strokeWidth={2} /></Pressable>
+              </View>
+            </View>
+          </Card>
+        ))
+      ) : !showForm ? (
+        <Text variant="body" className="text-neutral-400 text-center mt-8">No education records yet. Tap + to add one.</Text>
+      ) : null}
+    </View>
+  );
+}
+
+// ---- Experience Step ----
+function ExperienceStep() {
+  const { data: experience, isLoading } = useWorkExperience();
+  const saveExperience = useSaveWorkExperience();
+  const deleteExperience = useDeleteWorkExperience();
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | undefined>();
+
+  const { control, handleSubmit, reset } = useForm({
+    resolver: zodResolver(workExperienceSchema),
+    defaultValues: { company: '', position: '', employment_type: undefined, start_date: '', end_date: '', is_current: false, responsibilities: '', achievements: '' },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await saveExperience.mutateAsync({
+        ...values,
+        employment_type: values.employment_type ?? null,
+        start_date: values.start_date ?? null,
+        end_date: values.end_date ?? null,
+        responsibilities: values.responsibilities ?? null,
+        achievements: values.achievements ?? null,
+        id: editingId,
+      });
+      reset();
+      setShowForm(false);
+      setEditingId(undefined);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  if (isLoading) return <LoadingText />;
+
+  return (
+    <View style={styles.stepContent}>
+      <View style={styles.stepHeader}>
+        <View>
+          <Text variant="h4" weight="bold" className="text-neutral-900">Work Experience</Text>
+          <Text variant="body" className="text-neutral-500">Add your work history</Text>
+        </View>
+        <Pressable onPress={() => { setShowForm(!showForm); setEditingId(undefined); reset(); }} style={styles.addButton}>
+          <Plus size={20} color="#2563EB" strokeWidth={2} />
+        </Pressable>
+      </View>
+
+      {showForm ? (
+        <Card className="mb-4">
+          <View style={styles.formGap}>
+            <Controller control={control} name="company" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+              <Input label="Company" placeholder="e.g. TechFlow Solutions" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+            )} />
+            <Controller control={control} name="position" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+              <Input label="Position" placeholder="e.g. Senior Developer" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+            )} />
+            <Controller control={control} name="employment_type" render={({ field: { onChange, value } }) => (
+              <View>
+                <Text variant="label" weight="medium" className="text-neutral-700 mb-2">Employment Type</Text>
+                <View style={styles.chipRow}>
+                  {(['full_time', 'part_time', 'contract', 'internship'] as const).map((t) => (
+                    <Pressable key={t} onPress={() => onChange(t)} style={[styles.chip, value === t && styles.chipActive]}>
+                      <Text variant="caption" weight="medium" className={value === t ? 'text-primary-600' : 'text-neutral-500'}>{t.replace('_', ' ')}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )} />
+            <View style={styles.formGap}>
+              <Controller control={control} name="start_date" render={({ field: { onChange, onBlur, value } }) => (
+                <Input label="Start Date" placeholder="2020-01" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} className="flex-1" />
+              )} />
+              <Controller control={control} name="end_date" render={({ field: { onChange, onBlur, value } }) => (
+                <Input label="End Date" placeholder="2023-06" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} className="flex-1" />
+              )} />
+            </View>
+            <Controller control={control} name="is_current" render={({ field: { onChange, value } }) => (
+              <Pressable onPress={() => onChange(!value)} style={styles.checkboxRow}>
+                <View style={[styles.checkbox, value && styles.checkboxActive]}>{value ? <Check size={14} color="#fff" strokeWidth={3} /> : null}</View>
+                <Text variant="label" className="text-neutral-700 ml-2">I currently work here</Text>
+              </Pressable>
+            )} />
+            <Controller control={control} name="responsibilities" render={({ field: { onChange, onBlur, value } }) => (
+              <Input label="Responsibilities" placeholder="What did you do?" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} multiline />
+            )} />
+            <Controller control={control} name="achievements" render={({ field: { onChange, onBlur, value } }) => (
+              <Input label="Achievements" placeholder="Key accomplishments..." value={value ?? ''} onChangeText={onChange} onBlur={onBlur} multiline />
+            )} />
+          </View>
+          <View style={styles.formActions}>
+            <Button variant="ghost" onPress={() => { setShowForm(false); reset(); }}><Text variant="label" className="text-neutral-500">Cancel</Text></Button>
+            <Button variant="primary" onPress={onSubmit} loading={saveExperience.isPending}><Text variant="label" weight="medium" className="text-white">{editingId ? 'Update' : 'Add'}</Text></Button>
+          </View>
+        </Card>
+      ) : null}
+
+      {experience && experience.length > 0 ? (
+        experience.map((exp) => (
+          <Card key={exp.id} className="mb-3">
+            <View style={styles.itemHeader}>
+              <View style={styles.itemIcon}><Building2 size={20} color="#14B8A6" strokeWidth={2} /></View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text variant="label" weight="semiBold" className="text-neutral-900">{exp.position}</Text>
+                <Text variant="caption" className="text-neutral-500">{exp.company}</Text>
+                {exp.start_date ? <Text variant="caption" className="text-neutral-400 mt-1">{exp.start_date} — {exp.is_current ? 'Present' : exp.end_date ?? ''}</Text> : null}
+              </View>
+              <View style={styles.itemActions}>
+                <Pressable onPress={() => { setEditingId(exp.id); setShowForm(true); reset({ company: exp.company, position: exp.position, employment_type: (exp.employment_type ?? undefined) as 'full_time' | 'part_time' | 'contract' | 'internship' | undefined, start_date: exp.start_date ?? '', end_date: exp.end_date ?? '', is_current: exp.is_current, responsibilities: exp.responsibilities ?? '', achievements: exp.achievements ?? '' }); }} hitSlop={8}><FileText size={16} color="#94A3B8" strokeWidth={2} /></Pressable>
+                <Pressable onPress={() => deleteExperience.mutate(exp.id)} hitSlop={8} style={{ marginLeft: 12 }}><Trash2 size={16} color="#EF4444" strokeWidth={2} /></Pressable>
+              </View>
+            </View>
+          </Card>
+        ))
+      ) : !showForm ? (
+        <Text variant="body" className="text-neutral-400 text-center mt-8">No experience records yet. Tap + to add one.</Text>
+      ) : null}
+    </View>
+  );
+}
+
+// ---- Skills Step ----
+function SkillsStep() {
+  const { data: skills, isLoading } = useUserSkills();
+  const addSkill = useAddSkill();
+  const deleteSkill = useDeleteSkill();
+  const [skillName, setSkillName] = useState('');
+  const [skillLevel, setSkillLevel] = useState<SkillLevel>('intermediate');
+  const [isPrimary, setIsPrimary] = useState(false);
+
+  const handleAdd = async () => {
+    if (!skillName.trim()) return;
+    try {
+      await addSkill.mutateAsync({ name: skillName.trim(), level: skillLevel, isPrimary });
+      setSkillName('');
+      setSkillLevel('intermediate');
+      setIsPrimary(false);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to add skill');
+    }
+  };
+
+  if (isLoading) return <LoadingText />;
+
+  return (
+    <View style={styles.stepContent}>
+      <Text variant="h4" weight="bold" className="text-neutral-900 mb-1">Skills</Text>
+      <Text variant="body" className="text-neutral-500 mb-5">Add your skills and expertise</Text>
+
+      <Card className="mb-4">
+        <Input label="Skill Name" placeholder="e.g. React Native" value={skillName} onChangeText={setSkillName} />
+        <Text variant="label" weight="medium" className="text-neutral-700 mb-2 mt-4">Level</Text>
+        <View style={styles.chipRow}>
+          {(['beginner', 'intermediate', 'advanced', 'expert'] as SkillLevel[]).map((l) => (
+            <Pressable key={l} onPress={() => setSkillLevel(l)} style={[styles.chip, skillLevel === l && styles.chipActive]}>
+              <Text variant="caption" weight="medium" className={skillLevel === l ? 'text-primary-600' : 'text-neutral-500'}>{l.charAt(0).toUpperCase() + l.slice(1)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable onPress={() => setIsPrimary(!isPrimary)} style={styles.checkboxRow}>
+          <View style={[styles.checkbox, isPrimary && styles.checkboxActive]}>{isPrimary ? <Check size={14} color="#fff" strokeWidth={3} /> : null}</View>
+          <Text variant="label" className="text-neutral-700 ml-2">Primary skill</Text>
+        </Pressable>
+        <Button variant="primary" className="mt-4" onPress={handleAdd} loading={addSkill.isPending} disabled={!skillName.trim()}>
+          <Text variant="label" weight="medium" className="text-white">Add Skill</Text>
+        </Button>
+      </Card>
+
+      {skills && skills.length > 0 ? (
+        <View style={styles.skillsWrap}>
+          {skills.map((skill) => (
+            <View key={skill.id} style={styles.skillTag}>
+              <View style={{ flex: 1 }}>
+                <Text variant="label" weight="medium" className="text-neutral-900">{skill.name}</Text>
+                <Text variant="caption" className="text-neutral-400">{skill.level} {skill.is_primary ? '· Primary' : ''}</Text>
+              </View>
+              <Pressable onPress={() => deleteSkill.mutate(skill.id)} hitSlop={8}><X size={16} color="#EF4444" strokeWidth={2} /></Pressable>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text variant="body" className="text-neutral-400 text-center mt-4">No skills added yet.</Text>
+      )}
+    </View>
+  );
+}
+
+// ---- Certificates Step ----
+function CertificatesStep() {
+  const { data: certificates, isLoading } = useCertificates();
+  const saveCertificate = useSaveCertificate();
+  const deleteCertificate = useDeleteCertificate();
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | undefined>();
+
+  const { control, handleSubmit, reset } = useForm({
+    resolver: zodResolver(certificateSchema),
+    defaultValues: { title: '', issuing_organization: '', issue_date: '', expiration_date: '', credential_id: '' },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    try {
+      await saveCertificate.mutateAsync({
+        ...values,
+        issue_date: values.issue_date ?? null,
+        expiration_date: values.expiration_date ?? null,
+        credential_id: values.credential_id ?? null,
+        id: editingId,
+      });
+      reset();
+      setShowForm(false);
+      setEditingId(undefined);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  if (isLoading) return <LoadingText />;
+
+  return (
+    <View style={styles.stepContent}>
+      <View style={styles.stepHeader}>
+        <View>
+          <Text variant="h4" weight="bold" className="text-neutral-900">Certificates</Text>
+          <Text variant="body" className="text-neutral-500">Showcase your certifications</Text>
+        </View>
+        <Pressable onPress={() => { setShowForm(!showForm); setEditingId(undefined); reset(); }} style={styles.addButton}>
+          <Plus size={20} color="#2563EB" strokeWidth={2} />
+        </Pressable>
+      </View>
+
+      {showForm ? (
+        <Card className="mb-4">
+          <View style={styles.formGap}>
+            <Controller control={control} name="title" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+              <Input label="Certificate Title" placeholder="e.g. AWS Solutions Architect" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+            )} />
+            <Controller control={control} name="issuing_organization" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+              <Input label="Issuing Organization" placeholder="e.g. Amazon Web Services" value={value} onChangeText={onChange} onBlur={onBlur} error={error?.message} />
+            )} />
+            <View style={styles.formGap}>
+              <Controller control={control} name="issue_date" render={({ field: { onChange, onBlur, value } }) => (
+                <Input label="Issue Date" placeholder="2023-01" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} className="flex-1" />
+              )} />
+              <Controller control={control} name="expiration_date" render={({ field: { onChange, onBlur, value } }) => (
+                <Input label="Expiration Date" placeholder="2026-01" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} className="flex-1" />
+              )} />
+            </View>
+            <Controller control={control} name="credential_id" render={({ field: { onChange, onBlur, value } }) => (
+              <Input label="Credential ID" placeholder="e.g. AWS-12345" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} />
+            )} />
+          </View>
+          <View style={styles.formActions}>
+            <Button variant="ghost" onPress={() => { setShowForm(false); reset(); }}><Text variant="label" className="text-neutral-500">Cancel</Text></Button>
+            <Button variant="primary" onPress={onSubmit} loading={saveCertificate.isPending}><Text variant="label" weight="medium" className="text-white">{editingId ? 'Update' : 'Add'}</Text></Button>
+          </View>
+        </Card>
+      ) : null}
+
+      {certificates && certificates.length > 0 ? (
+        certificates.map((cert) => (
+          <Card key={cert.id} className="mb-3">
+            <View style={styles.itemHeader}>
+              <View style={styles.itemIcon}><Award size={20} color="#F59E0B" strokeWidth={2} /></View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text variant="label" weight="semiBold" className="text-neutral-900">{cert.title}</Text>
+                <Text variant="caption" className="text-neutral-500">{cert.issuing_organization}</Text>
+                {cert.issue_date ? <Text variant="caption" className="text-neutral-400 mt-1">Issued: {cert.issue_date}{cert.expiration_date ? ` · Expires: ${cert.expiration_date}` : ''}</Text> : null}
+                {cert.credential_id ? <Text variant="caption" className="text-neutral-400">ID: {cert.credential_id}</Text> : null}
+              </View>
+              <View style={styles.itemActions}>
+                <Pressable onPress={() => { setEditingId(cert.id); setShowForm(true); reset({ title: cert.title, issuing_organization: cert.issuing_organization, issue_date: cert.issue_date ?? '', expiration_date: cert.expiration_date ?? '', credential_id: cert.credential_id ?? '' }); }} hitSlop={8}><FileText size={16} color="#94A3B8" strokeWidth={2} /></Pressable>
+                <Pressable onPress={() => deleteCertificate.mutate(cert.id)} hitSlop={8} style={{ marginLeft: 12 }}><Trash2 size={16} color="#EF4444" strokeWidth={2} /></Pressable>
+              </View>
+            </View>
+          </Card>
+        ))
+      ) : !showForm ? (
+        <Text variant="body" className="text-neutral-400 text-center mt-8">No certificates yet. Tap + to add one.</Text>
+      ) : null}
+    </View>
+  );
+}
+
+// ---- Portfolio Step ----
+function PortfolioStep() {
+  const profile = useAuthStore((s) => s.profile);
+  const updateProfile = useUpdateProfile();
+  const [saved, setSaved] = useState(false);
+
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(portfolioSchema),
+    defaultValues: {
+      portfolio_website: profile?.portfolio_website ?? '',
+      github_url: profile?.github_url ?? '',
+      linkedin_url: profile?.linkedin_url ?? '',
+      behance_url: profile?.behance_url ?? '',
+      dribbble_url: profile?.dribbble_url ?? '',
+      personal_website: profile?.personal_website ?? '',
+    },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!profile) return;
+    try {
+      await updateProfile.mutateAsync({ id: profile.id, ...values });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (error) {
+      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to save');
+    }
+  });
+
+  return (
+    <View style={styles.stepContent}>
+      <Text variant="h4" weight="bold" className="text-neutral-900 mb-1">Portfolio & Links</Text>
+      <Text variant="body" className="text-neutral-500 mb-5">Showcase your work online</Text>
+
+      {saved ? <View style={styles.savedBanner}><Check size={16} color="#22C55E" strokeWidth={2.5} /><Text variant="caption" className="text-success-700 ml-2">Saved successfully</Text></View> : null}
+
+      <View style={styles.formGap}>
+        <Controller control={control} name="portfolio_website" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Portfolio Website" placeholder="https://yourportfolio.com" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={error?.message} autoCapitalize="none" />
+        )} />
+        <Controller control={control} name="github_url" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="GitHub" placeholder="https://github.com/username" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={error?.message} autoCapitalize="none" />
+        )} />
+        <Controller control={control} name="linkedin_url" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="LinkedIn" placeholder="https://linkedin.com/in/username" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={error?.message} autoCapitalize="none" />
+        )} />
+        <Controller control={control} name="behance_url" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Behance" placeholder="https://behance.net/username" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={error?.message} autoCapitalize="none" />
+        )} />
+        <Controller control={control} name="dribbble_url" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Dribbble" placeholder="https://dribbble.com/username" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={error?.message} autoCapitalize="none" />
+        )} />
+        <Controller control={control} name="personal_website" render={({ field: { onChange, onBlur, value }, fieldState: { error } }) => (
+          <Input label="Personal Website" placeholder="https://yourname.com" value={value ?? ''} onChangeText={onChange} onBlur={onBlur} error={error?.message} autoCapitalize="none" />
+        )} />
+      </View>
+
+      <Button variant="outline" className="mt-4" onPress={onSubmit} loading={updateProfile.isPending}>
+        <Text variant="label" weight="medium" className="text-primary-600">Save Changes</Text>
+      </Button>
+    </View>
+  );
+}
+
+// ---- Helpers ----
+function LoadingText() {
+  return <Text variant="body" className="text-neutral-400 text-center mt-8">Loading...</Text>;
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8 },
+  stepIndicator: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  stepChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0' },
+  stepChipActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  stepChipCompleted: { borderColor: '#BBF7D0', backgroundColor: '#F0FDF4' },
+  stepContent: { paddingTop: 20 },
+  stepHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  addButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' },
+  formGap: { gap: 16 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0' },
+  chipActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  checkboxRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' },
+  checkboxActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  savedBanner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#F0FDF4', borderWidth: 1, borderColor: '#BBF7D0', marginBottom: 16 },
+  itemHeader: { flexDirection: 'row', alignItems: 'flex-start' },
+  itemIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+  itemActions: { flexDirection: 'row', alignItems: 'center' },
+  formActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 16 },
+  skillsWrap: { gap: 8 },
+  skillTag: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0' },
+  bottomBar: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E2E8F0' },
+});
