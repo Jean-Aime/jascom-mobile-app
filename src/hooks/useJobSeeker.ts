@@ -67,13 +67,21 @@ export function useJobById(id: string) {
 
 export function useTrackJobView() {
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (jobId: string) => {
       if (!user) return;
-      await supabase
+      // upsert does not chain .eq() — the conflict target is the composite key
+      const { error } = await supabase
         .from('job_views')
-        .upsert({ user_id: user.id, job_id: jobId })
-        .eq('user_id', user.id);
+        .upsert(
+          { user_id: user.id, job_id: jobId, viewed_at: new Date().toISOString() },
+          { onConflict: 'user_id,job_id' },
+        );
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recently-viewed-jobs'] });
     },
   });
 }
@@ -249,9 +257,14 @@ export function useToggleBookmark() {
         if (error) throw error;
       }
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['bookmarks'] });
       queryClient.invalidateQueries({ queryKey: ['bookmarked-jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['bookmarked-companies'] });
+      // Invalidate the specific is-bookmarked query for instant UI feedback
+      queryClient.invalidateQueries({
+        queryKey: ['is-bookmarked', variables.targetId, variables.targetType],
+      });
     },
   });
 }
@@ -354,6 +367,8 @@ export function useSaveEducation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['education'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
     },
   });
 }
@@ -367,6 +382,8 @@ export function useDeleteEducation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['education'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
     },
   });
 }
@@ -419,6 +436,8 @@ export function useSaveWorkExperience() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
     },
   });
 }
@@ -432,6 +451,8 @@ export function useDeleteWorkExperience() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['work-experience'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
     },
   });
 }
@@ -477,6 +498,8 @@ export function useAddSkill() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-skills'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
     },
   });
 }
@@ -490,6 +513,8 @@ export function useDeleteSkill() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-skills'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
     },
   });
 }
@@ -577,6 +602,8 @@ export function useUpdateProfile() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-strength'] });
+      queryClient.invalidateQueries({ queryKey: ['profile-completion'] });
       refreshProfile();
     },
   });

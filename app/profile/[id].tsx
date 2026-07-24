@@ -10,7 +10,7 @@ import { RatingStars } from '@/src/components/ui/RatingStars';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft, MapPin, ShieldCheck, Star, Briefcase,
-  Award, FileText, Mail, Phone, Calendar, Flag, MoreVertical,
+  Award, FileText, Mail, Phone, Calendar, Flag, MoreVertical, Lock,
 } from 'lucide-react-native';
 import { getProfileById, getReviewsForTarget } from '@/src/data/mockData';
 import { useAuthStore } from '@/src/store/authStore';
@@ -127,14 +127,30 @@ export default function UserProfileScreen() {
 
         {/* Actions */}
         <View style={styles.actionRow}>
-          <Button variant="primary" className="flex-1" onPress={handleMessage}>
+          <Button
+            variant="primary"
+            className="flex-1"
+            onPress={handleMessage}
+            accessibilityLabel={isGuest ? 'Sign in to message this user' : `Message ${profile.full_name}`}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Mail size={18} color="#fff" strokeWidth={2} />
               <Text variant="label" weight="medium" className="text-white ml-2">Message</Text>
             </View>
           </Button>
-          <Button variant="outline" className="ml-3" onPress={() => { if (profile.phone) { Linking.openURL(`tel:${profile.phone}`).catch(() => {}); } }}>
-            <Phone size={18} color="#2563EB" strokeWidth={2} />
+          <Button
+            variant="outline"
+            className="ml-3"
+            onPress={() => {
+              if (isGuest) { setShowGuestModal(true); return; }
+              if (profile.phone) { Linking.openURL(`tel:${profile.phone}`).catch(() => {}); }
+            }}
+            accessibilityLabel={isGuest ? 'Sign in to call this user' : `Call ${profile.full_name}`}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Phone size={18} color={isGuest ? '#CBD5E1' : '#2563EB'} strokeWidth={2} />
+              {isGuest ? <Lock size={12} color="#CBD5E1" strokeWidth={2.5} /> : null}
+            </View>
           </Button>
         </View>
 
@@ -204,7 +220,7 @@ export default function UserProfileScreen() {
         )}
       </ScrollView>
 
-      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Message" message="Create an account to chat with other users on JACOM CONNECT." />
+      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Message" message="Create an account to chat with other users on JACOM CONNECT." action="message" />
       <ReportModal visible={showReport} onClose={() => setShowReport(false)} targetType="user" targetId={profile.id} targetLabel="User" />
     </SafeAreaView>
   );

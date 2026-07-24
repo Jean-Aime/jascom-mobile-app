@@ -14,6 +14,7 @@ import { useServiceById, useReviewsForTarget, useCreateBooking, useCreateReview 
 import { useIsBookmarked, useToggleBookmark } from '@/src/hooks/useJobSeeker';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
 import { ReportModal } from '@/src/components/feedback/ReportModal';
+import { ListSkeleton } from '@/src/components/feedback/Skeletons';
 import { useAuthStore } from '@/src/store/authStore';
 
 
@@ -42,9 +43,9 @@ export default function ServiceDetailsScreen() {
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} hitSlop={8}><ArrowLeft size={24} color="#0F172A" strokeWidth={2} /></Pressable>
         </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="body" className="text-neutral-400">Loading...</Text>
-        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 }}>
+          <ListSkeleton count={5} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -197,8 +198,12 @@ export default function ServiceDetailsScreen() {
           <View style={styles.reviewHeader}>
             <Text variant="h4" weight="bold" className="text-neutral-900">Reviews ({reviews?.length ?? 0})</Text>
             {user && !isGuest ? (
-              <Pressable onPress={() => setShowReview(true)}>
+              <Pressable onPress={() => setShowReview(true)} accessibilityRole="button" accessibilityLabel="Write a review">
                 <Text variant="label" weight="medium" className="text-primary-600">Write a Review</Text>
+              </Pressable>
+            ) : isGuest ? (
+              <Pressable onPress={() => setShowGuestModal(true)} accessibilityRole="button" accessibilityLabel="Sign in to write a review">
+                <Text variant="label" weight="medium" className="text-neutral-400">Write a Review</Text>
               </Pressable>
             ) : null}
           </View>
@@ -246,7 +251,7 @@ export default function ServiceDetailsScreen() {
       {/* Review Modal */}
       <ReviewModal visible={showReview} onClose={() => setShowReview(false)} serviceId={service.id} />
 
-      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Book" message="Create an account to book services, message providers, and save your favorites." />
+      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Book" message="Create an account to book services, message providers, and save your favourites." action="book" />
       <ReportModal visible={showReport} onClose={() => setShowReport(false)} targetType="service" targetId={service.id} targetLabel="Service" />
     </SafeAreaView>
   );

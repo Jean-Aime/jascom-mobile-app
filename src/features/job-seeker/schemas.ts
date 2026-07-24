@@ -82,6 +82,39 @@ export const jobApplicationSchema = z.object({
   resume_url: z.string().optional(),
 });
 
+export const jobPreferencesSchema = z.object({
+  preferred_industries: z.array(z.string()).min(1, 'Select at least one industry'),
+  preferred_categories: z.array(z.string()).min(1, 'Select at least one category'),
+  preferred_job_types: z.array(z.string()).min(1, 'Select at least one job type'),
+  preferred_work_arrangements: z.array(z.string()).min(1, 'Select at least one work arrangement'),
+  preferred_locations: z.array(z.string()).default([]),
+  salary_min: z.number().min(0).optional(),
+  salary_max: z.number().min(0).optional(),
+  salary_currency: z.string().default('USD'),
+  availability: z.enum(['immediate', '2_weeks', '1_month', 'negotiable']),
+  willing_to_relocate: z.boolean().default(false),
+});
+
+export const referenceSchema = z.object({
+  full_name: z.string().min(1, 'Name is required'),
+  company: z.string().optional(),
+  position: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().email('Enter a valid email').optional().or(z.literal('')),
+  relationship: z.string().optional(),
+});
+
+export const professionalSummarySchema = z.object({
+  professional_title: z.string().min(2, 'Headline is required').max(100, 'Too long'),
+  professional_summary: z.string().min(50, 'Summary must be at least 50 characters').max(2000, 'Too long'),
+  years_of_experience: z.number().min(0).max(50).optional(),
+  employment_status: z.enum(['employed', 'unemployed', 'freelance', 'student']).optional(),
+});
+
+export type JobPreferencesValues = z.infer<typeof jobPreferencesSchema>;
+export type ReferenceValues = z.infer<typeof referenceSchema>;
+export type ProfessionalSummaryValues = z.infer<typeof professionalSummarySchema>;
+
 export type PersonalInfoValues = z.infer<typeof personalInfoSchema>;
 export type ContactInfoValues = z.infer<typeof contactInfoSchema>;
 export type AddressValues = z.infer<typeof addressSchema>;

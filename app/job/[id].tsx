@@ -15,8 +15,10 @@ import {
 } from 'lucide-react-native';
 import { useJobById, useTrackJobView, useApplyToJob, useHasApplied, useIsBookmarked, useToggleBookmark } from '@/src/hooks/useJobSeeker';
 import { useAuthStore } from '@/src/store/authStore';
+import { useProfileStrength } from '@/src/hooks/useJobSeekerV2';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
 import { ReportModal } from '@/src/components/feedback/ReportModal';
+import { ListSkeleton } from '@/src/components/feedback/Skeletons';
 import { Share, Alert as RNAlert } from 'react-native';
 
 export default function JobDetailsScreen() {
@@ -29,6 +31,14 @@ export default function JobDetailsScreen() {
   const toggleBookmark = useToggleBookmark();
   const profile = useAuthStore((s) => s.profile);
   const isGuest = useAuthStore((s) => s.isGuest);
+  const { data: strength } = useProfileStrength();
+  const canApply = strength?.canApply ?? false;
+
+  // Pre-fill cover letter from profile summary + headline
+  const defaultCoverLetter = profile?.professional_summary
+    ? `Dear Hiring Manager,\n\nI am ${profile.full_name ?? 'a candidate'}, ${profile.professional_title ?? 'a professional'} with ${profile.years_of_experience ?? 0} year(s) of experience.\n\n${profile.professional_summary}\n\nI am excited about this opportunity and believe my skills make me a strong fit for this role.\n\nBest regards,\n${profile.full_name ?? ''}`
+    : '';
+
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [coverLetter, setCoverLetter] = useState('');
   const [showGuestModal, setShowGuestModal] = useState(false);
@@ -47,9 +57,9 @@ export default function JobDetailsScreen() {
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} hitSlop={8}><ArrowLeft size={24} color="#0F172A" strokeWidth={2} /></Pressable>
         </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="body" className="text-neutral-400">Loading...</Text>
-        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 }}>
+          <ListSkeleton count={5} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -79,9 +89,15 @@ export default function JobDetailsScreen() {
       setShowGuestModal(true);
       return;
     }
+    // Frontend gate — redirect to apply-check if requirements not met
+    if (!canApply) {
+      setShowApplyModal(false);
+      router.push('/job-seeker/apply-check');
+      return;
+    }
     try {
       await applyToJob.mutateAsync({
-        jobId: job.id,
+        jobId: job!.id,
         coverLetter: coverLetter || undefined,
         resumeUrl: profile?.cv_url ?? undefined,
       });
@@ -92,10 +108,29 @@ export default function JobDetailsScreen() {
       const msg = error instanceof Error ? error.message : 'Failed to apply';
       if (msg.includes('duplicate') || msg.includes('unique')) {
         Alert.alert('Already Applied', 'You have already applied for this job.');
+      } else if (msg.includes('APPLY_GATE_FAILED')) {
+        // Backend gate triggered — redirect to apply-check
+        setShowApplyModal(false);
+        Alert.alert(
+          'Profile Incomplete',
+          'Your profile does not meet all requirements. Complete your profile first.',
+          [{ text: 'View Requirements', onPress: () => router.push('/job-seeker/apply-check') }],
+        );
+      } else if (msg.includes('JOB_NOT_OPEN')) {
+        Alert.alert('Job Closed', 'This job is no longer accepting applications.');
       } else {
         Alert.alert('Error', msg);
       }
     }
+  };
+
+  // Open apply modal — gate check first
+  const handleOpenApplyModal = () => {
+    if (isGuest) { setShowGuestModal(true); return; }
+    if (!canApply) { router.push('/job-seeker/apply-check'); return; }
+    // Pre-fill cover letter on first open
+    if (!coverLetter) setCoverLetter(defaultCoverLetter);
+    setShowApplyModal(true);
   };
 
   const handleBookmark = async () => {
@@ -247,8 +282,38 @@ export default function JobDetailsScreen() {
             <CheckCircle2 size={20} color="#22C55E" strokeWidth={2} />
             <Text variant="label" weight="medium" className="text-success-700 ml-2">Application submitted</Text>
           </View>
+        ) : isGuest ? (
+          <Pressable
+            style={styles.guestApplyBtn}
+            onPress={() => setShowGuestModal(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Sign in to apply for this job"
+          >
+            <View style={styles.guestApplyInner}>
+              <Text variant="label" weight="semiBold" style={{ color: '#fff' }}>Apply Now</Text>
+              <View style={styles.guestApplyLock}>
+                <AlertCircle size={14} color="#fff" strokeWidth={2} />
+                <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)', marginLeft: 4 }}>Sign in required</Text>
+              </View>
+            </View>
+          </Pressable>
+        ) : !canApply ? (
+          <Pressable
+            style={[styles.guestApplyBtn, { backgroundColor: '#D97706' }]}
+            onPress={() => router.push('/job-seeker/apply-check')}
+            accessibilityRole="button"
+            accessibilityLabel="Complete your profile to apply"
+          >
+            <View style={styles.guestApplyInner}>
+              <Text variant="label" weight="semiBold" style={{ color: '#fff' }}>Complete Profile to Apply</Text>
+              <View style={styles.guestApplyLock}>
+                <AlertCircle size={14} color="#fff" strokeWidth={2} />
+                <Text variant="caption" style={{ color: 'rgba(255,255,255,0.85)', marginLeft: 4 }}>Profile incomplete</Text>
+              </View>
+            </View>
+          </Pressable>
         ) : (
-          <Button variant="primary" size="lg" className="flex-1" loading={applyToJob.isPending} onPress={() => setShowApplyModal(true)}>
+          <Button variant="primary" size="lg" className="flex-1" loading={applyToJob.isPending} onPress={handleOpenApplyModal}>
             <Text variant="label" weight="semiBold" className="text-white">Apply Now</Text>
           </Button>
         )}
@@ -265,7 +330,7 @@ export default function JobDetailsScreen() {
               </Pressable>
             </View>
 
-            <Text variant="body" className="text-neutral-500 mb-4">Add a cover letter (optional) and we'll use your CV from your profile.</Text>
+            <Text variant="body" className="text-neutral-500 mb-4">Edit your cover letter below. Your CV from your profile will be attached automatically.</Text>
 
             {profile?.cv_url ? (
               <View style={styles.cvBanner}>
@@ -280,13 +345,13 @@ export default function JobDetailsScreen() {
             )}
 
             <Input
-              label="Cover Letter (optional)"
+              label="Cover Letter"
               placeholder="Tell the employer why you're a great fit..."
               value={coverLetter}
               onChangeText={setCoverLetter}
               multiline
-              numberOfLines={5}
-              style={{ minHeight: 120 }}
+              numberOfLines={6}
+              style={{ minHeight: 140 }}
             />
 
             <Button variant="primary" size="lg" className="w-full mt-4" loading={applyToJob.isPending} onPress={handleApply}>
@@ -296,7 +361,7 @@ export default function JobDetailsScreen() {
         </View>
       </Modal>
 
-      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Apply" message="Create an account to apply for jobs, save bookmarks, and track your applications." />
+      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Apply" message="Create an account to apply for jobs, save bookmarks, and track your applications." action="apply" />
       <ReportModal visible={showReport} onClose={() => setShowReport(false)} targetType="job" targetId={job.id} targetLabel="Job" />
     </SafeAreaView>
   );
@@ -319,6 +384,9 @@ const styles = StyleSheet.create({
   skillChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#EFF6FF' },
   bottomBar: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E2E8F0' },
   appliedBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 12, backgroundColor: '#F0FDF4' },
+  guestApplyBtn: { flex: 1, backgroundColor: '#2563EB', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 20, opacity: 0.9 },
+  guestApplyInner: { alignItems: 'center', gap: 4 },
+  guestApplyLock: { flexDirection: 'row', alignItems: 'center' },
   errorWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40 },

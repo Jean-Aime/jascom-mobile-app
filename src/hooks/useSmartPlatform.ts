@@ -819,12 +819,9 @@ export function useRecommendedServices(limit = 6) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('services')
-        .select(`
-          *,
-          provider:profiles!services_provider_id_fkey(*)
-        `)
+        .select('*')
         .eq('is_available', true)
-        .order('rating', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
 

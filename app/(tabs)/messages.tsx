@@ -12,6 +12,8 @@ import { MessageCircle, Search, UserPlus, MoreVertical, Trash2, Flag, X } from '
 import { useAuthStore } from '@/src/store/authStore';
 import { useConversations, useDeleteConversation } from '@/src/hooks/useSmartPlatform';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
+import { GuestWall } from '@/src/components/feedback/GuestWall';
+import { GuestBanner } from '@/src/components/feedback/GuestBanner';
 import { useState } from 'react';
 
 export default function MessagesScreen() {
@@ -29,23 +31,20 @@ export default function MessagesScreen() {
     return (
       <View className="flex-1 bg-neutral-50">
         <Header title="Messages" subtitle="Your conversations" showActions={false} />
-        <View className="flex-1 items-center justify-center px-5">
-          <View style={styles.guestIcon}><MessageCircle size={48} color="#2563EB" strokeWidth={1.5} /></View>
-          <Text variant="h4" weight="bold" className="text-neutral-900 mt-4">Sign in to message</Text>
-          <Text variant="body" className="text-neutral-500 text-center mt-2">Chat with employers, professionals, and customers after signing in.</Text>
-          <View className="mt-6 w-full">
-            <Button variant="primary" size="lg" className="w-full" onPress={() => { exitGuest(); router.replace('/sign-in'); }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <UserPlus size={18} color="#fff" strokeWidth={2} />
-                <Text variant="label" weight="semiBold" className="text-white ml-2">Sign In</Text>
-              </View>
-            </Button>
-            <Button variant="outline" size="lg" className="w-full mt-3" onPress={() => { exitGuest(); router.replace('/sign-up'); }}>
-              <Text variant="label" weight="medium" className="text-primary-600">Create Account</Text>
-            </Button>
-          </View>
-        </View>
-        <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Message" />
+        <GuestBanner />
+        <GuestWall
+          icon={MessageCircle}
+          title="Chat with anyone, instantly"
+          description="Message employers, professionals, and customers. All your conversations in one place — never miss an opportunity."
+          signInLabel="Sign In to Message"
+          features={[
+            'Chat with employers and professionals',
+            'Receive booking and job notifications',
+            'Share files and attachments',
+            'See online status in real time',
+            'Never miss an opportunity',
+          ]}
+        />
       </View>
     );
   }
@@ -63,9 +62,11 @@ export default function MessagesScreen() {
       <Header title="Messages" subtitle="Your conversations" showActions />
 
       {isLoading ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20 }}><ListSkeleton count={4} /></ScrollView>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 }}>
+          <ListSkeleton count={4} />
+        </ScrollView>
       ) : conversations && conversations.length > 0 ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
           <View style={styles.searchWrap}>
             <Search size={18} color="#94A3B8" strokeWidth={2} />
             <TextInput

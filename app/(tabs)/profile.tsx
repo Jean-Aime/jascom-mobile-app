@@ -14,8 +14,10 @@ import {
   Briefcase, Award, Settings, ChevronRight, ShieldCheck,
   FileText, Heart, LogOut, Calendar, Bell, Activity,
   UserPlus, Building2, LayoutDashboard, Users, Star,
-  Wrench, ShieldAlert,
+  Wrench, ShieldAlert, User,
 } from 'lucide-react-native';
+import { GuestWall } from '@/src/components/feedback/GuestWall';
+import { GuestBanner } from '@/src/components/feedback/GuestBanner';
 
 export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
@@ -47,7 +49,7 @@ export default function ProfileScreen() {
     { icon: Calendar, label: 'My Bookings', color: '#14B8A6', route: '/bookings' as const },
     { icon: FileText, label: 'Documents', color: '#22C55E', route: '/profile-setup' as const },
     { icon: Award, label: 'Certificates', color: '#2563EB', route: '/profile-setup' as const },
-    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/verification' as const },
+    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/job-seeker/apply-check' as const },
     { icon: Bell, label: 'Notifications', color: '#EF4444', route: '/notifications' as const },
     { icon: Settings, label: 'Settings', color: '#64748B', route: '/settings' as const },
   ];
@@ -68,7 +70,7 @@ export default function ProfileScreen() {
     { icon: Wrench, label: 'My Services', color: '#14B8A6', route: '/professional/services' as const },
     { icon: Calendar, label: 'Bookings', color: '#F59E0B', route: '/bookings' as const },
     { icon: UserPlus, label: 'Professional Profile', color: '#22C55E', route: '/professional-setup' as const },
-    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/verification' as const },
+    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/professional-setup' as const },
     { icon: Bell, label: 'Notifications', color: '#EF4444', route: '/notifications' as const },
     { icon: Settings, label: 'Settings', color: '#64748B', route: '/settings' as const },
   ];
@@ -91,19 +93,20 @@ export default function ProfileScreen() {
     return (
       <View className="flex-1 bg-neutral-50">
         <Header title="Profile" subtitle="Manage your account" showActions={false} />
-        <View className="flex-1 items-center justify-center px-5">
-          <Avatar name="Guest" size={80} />
-          <Text variant="h3" weight="bold" className="text-neutral-900 mt-4">Guest Mode</Text>
-          <Text variant="body" className="text-neutral-500 text-center mt-2">You're browsing as a guest. Sign in to apply for jobs, save bookmarks, and manage your profile.</Text>
-          <View className="mt-6 w-full">
-            <Button variant="primary" size="lg" className="w-full" onPress={() => { exitGuest(); router.replace('/sign-in'); }}>
-              <Text variant="label" weight="semiBold" className="text-white">Sign In</Text>
-            </Button>
-            <Button variant="outline" size="lg" className="w-full mt-3" onPress={() => { exitGuest(); router.replace('/sign-up'); }}>
-              <Text variant="label" weight="medium" className="text-primary-600">Create Account</Text>
-            </Button>
-          </View>
-        </View>
+        <GuestBanner />
+        <GuestWall
+          icon={User}
+          title="Your profile awaits"
+          description="Sign in to manage your profile, track applications, save jobs, and connect with employers and professionals."
+          signInLabel="Sign In to Continue"
+          features={[
+            'Track all your job applications',
+            'Save jobs and services for later',
+            'Build a verified professional profile',
+            'Access your personal dashboard',
+            'Manage bookings and notifications',
+          ]}
+        />
       </View>
     );
   }

@@ -52,6 +52,16 @@ export interface Profile {
   salary_currency: string | null;
   cv_url: string | null;
   profile_completion: number;
+  profile_strength: number;
+  email_verified: boolean;
+  phone_verified: boolean;
+  verification_level: number;
+  professional_summary: string | null;
+  availability_for_work: string | null;
+  willing_to_relocate: boolean;
+  preferred_industries: string[];
+  preferred_job_categories: string[];
+  preferred_locations: string[];
   portfolio_website: string | null;
   github_url: string | null;
   linkedin_url: string | null;
@@ -280,6 +290,57 @@ export interface Bookmark {
 }
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
+
+export type VerificationLevel = 0 | 1 | 2 | 3 | 4;
+
+export type AvailabilityForWork = 'immediate' | '2_weeks' | '1_month' | 'negotiable';
+
+export type WorkArrangement = 'remote' | 'hybrid' | 'onsite';
+
+export interface JobPreferences {
+  id: string;
+  user_id: string;
+  preferred_industries: string[];
+  preferred_categories: string[];
+  preferred_job_types: string[];
+  preferred_work_arrangements: string[];
+  preferred_locations: string[];
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string;
+  availability: AvailabilityForWork;
+  willing_to_relocate: boolean;
+  is_completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobSeekerReference {
+  id: string;
+  user_id: string;
+  full_name: string;
+  company: string | null;
+  position: string | null;
+  phone: string | null;
+  email: string | null;
+  relationship: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProfileStrengthResult {
+  score: number;
+  level: VerificationLevel;
+  missing: ProfileRequirement[];
+  canApply: boolean;
+}
+
+export interface ProfileRequirement {
+  key: string;
+  label: string;
+  completed: boolean;
+  route: string;
+}
 
 export interface UserSkill {
   id: string;

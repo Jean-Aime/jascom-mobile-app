@@ -1,8 +1,11 @@
 import { useState, useCallback } from 'react';
 
+type GuestAction = 'apply' | 'book' | 'message' | 'save' | 'review' | 'default';
+
 interface GuestModalOptions {
   title?: string;
   message?: string;
+  action?: GuestAction;
 }
 
 export function useGuestModal() {

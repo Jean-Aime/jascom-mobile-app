@@ -22,10 +22,7 @@ export function useServices(filters?: {
     queryFn: async () => {
       let query = supabase
         .from('services')
-        .select(`
-          *,
-          provider:profiles!services_provider_id_fkey(*)
-        `)
+        .select('*')
         .order('created_at', { ascending: false });
 
       if (filters?.search) {
@@ -68,10 +65,7 @@ export function useServiceById(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('services')
-        .select(`
-          *,
-          provider:profiles!services_provider_id_fkey(*)
-        `)
+        .select('*')
         .eq('id', id)
         .maybeSingle();
       if (error) throw error;
@@ -335,7 +329,7 @@ export function useBookmarkedServices() {
         .from('bookmarks')
         .select(`
           target_id,
-          service:services(*, provider:profiles!services_provider_id_fkey(*))
+          service:services(*)
         `)
         .eq('user_id', user.id)
         .eq('target_type', 'service');
@@ -576,12 +570,9 @@ export function useFeaturedServices(limit = 6) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('services')
-        .select(`
-          *,
-          provider:profiles!services_provider_id_fkey(*)
-        `)
+        .select('*')
         .eq('is_available', true)
-        .order('rating', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(limit);
       if (error) throw error;
       return (data ?? []) as unknown as ServiceWithProvider[];

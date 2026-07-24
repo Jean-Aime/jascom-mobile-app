@@ -10,10 +10,13 @@ import { JobCard } from '@/src/components/cards/JobCard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft, MapPin, Globe, Users, ShieldCheck,
-  Briefcase, TrendingUp, Building2, Flag, MoreVertical,
+  Briefcase, TrendingUp, Building2, Flag, MoreVertical, Bookmark,
 } from 'lucide-react-native';
 import { mockCompanies, mockJobs, getCompanyById } from '@/src/data/mockData';
 import { ReportModal } from '@/src/components/feedback/ReportModal';
+import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
+import { useAuthStore } from '@/src/store/authStore';
+import { useIsBookmarked, useToggleBookmark } from '@/src/hooks/useJobSeeker';
 import { Linking } from 'react-native';
 
 export default function CompanyProfileScreen() {
@@ -22,6 +25,16 @@ export default function CompanyProfileScreen() {
   const companyJobs = mockJobs.filter((j) => j.company_id === id);
   const [showReport, setShowReport] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showGuestModal, setShowGuestModal] = useState(false);
+  const isGuest = useAuthStore((s) => s.isGuest);
+  const { data: isBookmarked } = useIsBookmarked(company?.id ?? '', 'company');
+  const toggleBookmark = useToggleBookmark();
+
+  const handleBookmark = () => {
+    if (isGuest) { setShowGuestModal(true); return; }
+    if (!company) return;
+    toggleBookmark.mutate({ targetId: company.id, targetType: 'company', isBookmarked: !!isBookmarked });
+  };
 
   if (!company) {
     return (
@@ -43,6 +56,9 @@ export default function CompanyProfileScreen() {
         <View style={{ flex: 1 }} />
         <Pressable onPress={() => setShowMenu(!showMenu)} hitSlop={8}>
           <MoreVertical size={22} color="#475569" strokeWidth={2} />
+        </Pressable>
+        <Pressable onPress={handleBookmark} hitSlop={8} style={{ marginLeft: 8 }}>
+          <Bookmark size={22} color={isBookmarked ? '#2563EB' : '#475569'} strokeWidth={2} fill={isBookmarked ? '#2563EB' : 'transparent'} />
         </Pressable>
         {showMenu ? (
           <View style={styles.menuDropdown}>
@@ -113,13 +129,21 @@ export default function CompanyProfileScreen() {
         <Text variant="h4" weight="bold" className="text-neutral-900 mt-6 mb-3">Open Positions ({companyJobs.length})</Text>
         {companyJobs.length > 0 ? (
           companyJobs.map((job) => (
-            <JobCard key={job.id} job={job} company={company} onPress={() => router.push(`/job/${job.id}`)} />
+            <JobCard
+              key={job.id}
+              job={job}
+              company={company}
+              onPress={() => router.push(`/job/${job.id}`)}
+              onBookmark={() => isGuest ? setShowGuestModal(true) : undefined}
+              isGuest={isGuest}
+            />
           ))
         ) : (
           <Text variant="body" className="text-neutral-500">No open positions</Text>
         )}
       </ScrollView>
       <ReportModal visible={showReport} onClose={() => setShowReport(false)} targetType="company" targetId={company.id} targetLabel="Company" />
+      <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Save" message="Create an account to bookmark companies and get notified of new openings." action="save" />
     </SafeAreaView>
   );
 }

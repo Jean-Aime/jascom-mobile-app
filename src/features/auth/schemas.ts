@@ -24,7 +24,7 @@ export const signUpSchema = z
     firstName: z.string().min(1, 'First name is required').max(50, 'First name is too long'),
     lastName: z.string().min(1, 'Last name is required').max(50, 'Last name is too long'),
     email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
-    phone: z.string().optional(),
+    phone: z.string().min(7, 'Phone number is required').regex(/^[+]?[0-9\s\-().]{7,20}$/, 'Enter a valid phone number'),
     password: passwordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     role: z.enum(['job_seeker', 'employer', 'customer', 'professional']),

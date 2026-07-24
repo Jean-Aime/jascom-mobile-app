@@ -7,12 +7,12 @@ import { Text } from '@/src/components/ui/Text';
 import { Card } from '@/src/components/ui/Card';
 import { Button } from '@/src/components/ui/Button';
 import { Input } from '@/src/components/ui/Input';
-import { Badge } from '@/src/components/ui/Badge';
+
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft, ArrowRight, Check, User, MapPin, Briefcase,
   GraduationCap, Building2, Wrench, Award, FileText, Globe,
-  ChevronRight, Plus, Trash2, X,
+  Plus, Trash2, X,
 } from 'lucide-react-native';
 import { useAuthStore } from '@/src/store/authStore';
 import {
@@ -44,13 +44,20 @@ const steps: { id: Step; label: string; icon: typeof User }[] = [
 
 export default function ProfileSetupScreen() {
   const [currentStep, setCurrentStep] = useState<Step>('personal');
-  const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
+  const roleLabel = profile?.role === 'employer' ? 'Company'
+    : profile?.role === 'professional' ? 'Professional'
+    : profile?.role === 'customer' ? 'Customer'
+    : 'Job Seeker';
+  const roleColor = profile?.role === 'employer' ? '#0D9488'
+    : profile?.role === 'professional' ? '#16A34A'
+    : profile?.role === 'customer' ? '#D97706'
+    : '#2563EB';
   const updateProfile = useUpdateProfile();
-
   const stepIndex = steps.findIndex((s) => s.id === currentStep);
   const isFirstStep = stepIndex === 0;
-  const isLastStep = stepIndex === steps.length - 1;
+  const isLastStep  = stepIndex === steps.length - 1;
+  const progress    = ((stepIndex + 1) / steps.length) * 100;
 
   const handleNext = () => {
     if (isLastStep) {
@@ -68,28 +75,28 @@ export default function ProfileSetupScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* Header */}
+      {/* Premium header */}
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={8}>
-          <ArrowLeft size={24} color="#0F172A" strokeWidth={2} />
+        <Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn} accessibilityRole="button">
+          <ArrowLeft size={20} color="#334155" strokeWidth={2} />
         </Pressable>
-        <Text variant="h4" weight="bold" className="text-neutral-900 ml-3">Profile Setup</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>{roleLabel} Profile</Text>
+          <Text style={styles.headerSub}>Step {stepIndex + 1} of {steps.length}</Text>
+        </View>
+        <Pressable
+          onPress={() => router.replace('/(tabs)')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Skip for now"
+        >
+          <Text style={[styles.skipText, { color: roleColor }]}>Skip</Text>
+        </Pressable>
       </View>
 
-      {/* Step indicator */}
-      <View style={styles.stepIndicator}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 20 }}>
-          {steps.map((step, i) => {
-            const isActive = step.id === currentStep;
-            const isCompleted = i < stepIndex;
-            return (
-              <Pressable key={step.id} onPress={() => setCurrentStep(step.id)} style={[styles.stepChip, isActive && styles.stepChipActive, isCompleted && styles.stepChipCompleted]}>
-                <step.icon size={16} color={isActive ? '#2563EB' : isCompleted ? '#22C55E' : '#94A3B8'} strokeWidth={2} />
-                <Text variant="caption" weight="medium" className={isActive ? 'text-primary-600' : isCompleted ? 'text-success-600' : 'text-neutral-400'}>{step.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      {/* Progress bar */}
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${progress}%` as any, backgroundColor: roleColor }]} />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -816,7 +823,14 @@ function LoadingText() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  backBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+  headerCenter: { flex: 1, alignItems: 'center' },
+  headerTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2 },
+  headerSub:   { fontSize: 11, color: '#94A3B8', fontWeight: '500', marginTop: 1 },
+  skipText:    { fontSize: 13, fontWeight: '600' },
+  progressTrack: { height: 3, backgroundColor: '#E2E8F0' },
+  progressFill:  { height: '100%' },
   stepIndicator: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   stepChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0' },
   stepChipActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
