@@ -48,7 +48,7 @@ export default function ProfileScreen() {
   const completion   = isEmployer ? (company?.profile_completion ?? 0) : (profile?.profile_completion ?? 0);
   const displayName  = profile?.full_name || profile?.first_name || user?.email?.split('@')[0] || 'Guest User';
   const roleLabel    = profile?.role ? profile.role.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'User';
-  const profileSetupRoute = isEmployer ? '/company-setup' : isProfessional ? '/professional-setup' : '/job-seeker/profile-wizard';
+  const profileSetupRoute = isEmployer ? '/company-setup' : isProfessional ? '/professional-setup' : '/profile-edit';
 
   const stats: { label: string; value: number }[] = isEmployer
     ? [
@@ -113,7 +113,7 @@ export default function ProfileScreen() {
     { icon: Calendar,    label: 'My Bookings',        color: '#2563EB', bg: '#EFF6FF', route: '/bookings' },
     { icon: Heart,       label: 'Saved Services',     color: '#F59E0B', bg: '#FFFBEB', route: '/bookmarks' },
     { icon: Star,        label: 'Favorite Providers', color: '#14B8A6', bg: '#F0FDFA', route: '/bookmarks' },
-    { icon: UserPlus,    label: 'My Profile',         color: '#22C55E', bg: '#F0FDF4', route: '/profile-setup' },
+    { icon: UserPlus,    label: 'My Profile',         color: '#22C55E', bg: '#F0FDF4', route: '/profile-edit' },
     { icon: Bell,        label: 'Notifications',      color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
     { icon: Settings,    label: 'Settings',           color: '#64748B', bg: '#F8FAFC', route: '/settings' },
   ];

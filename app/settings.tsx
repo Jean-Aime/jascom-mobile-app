@@ -38,7 +38,7 @@ export default function SettingsScreen() {
 
   const handlePress = (label: string) => {
     switch (label) {
-      case 'Personal Information': router.push('/profile-setup'); break;
+      case 'Personal Information': router.push('/profile-edit'); break;
       case 'Password & Security':  router.push('/reset-password'); break;
       case 'Verification':
         router.push(
@@ -91,7 +91,7 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
 
         {/* ── User card ── */}
-        <TouchableOpacity activeOpacity={0.85} style={s.userCard} onPress={() => router.push('/profile-setup')}>
+        <TouchableOpacity activeOpacity={0.85} style={s.userCard} onPress={() => router.push('/profile-edit')}>
           <Avatar name={displayName} uri={profile?.avatar_url} size={52} />
           <View style={s.userInfo}>
             <Text style={s.userName}>{displayName}</Text>

@@ -190,7 +190,7 @@ export default function JobSeekerDashboard() {
           <View style={styles.section}>
             <Pressable
               style={styles.strengthCard}
-              onPress={() => router.push('/job-seeker/profile-wizard')}
+              onPress={() => router.push('/profile-edit')}
               accessibilityRole="button"
               accessibilityLabel="Complete your profile"
             >
@@ -289,7 +289,7 @@ export default function JobSeekerDashboard() {
                 {
                   icon: BookOpen, label: 'Complete Profile',
                   color: '#7C3AED', bg: '#F5F3FF',
-                  route: '/job-seeker/profile-wizard',
+                  route: '/profile-edit',
                 },
                 {
                   icon: Award, label: 'Verification',
@@ -323,7 +323,7 @@ export default function JobSeekerDashboard() {
               {[
                 { label: 'Applications', value: String(applications?.length ?? 0), icon: FileText,  color: '#2563EB', onPress: () => router.push('/applications') },
                 { label: 'Saved Jobs',   value: String(savedCount),                icon: Star,      color: '#D97706', onPress: () => router.push('/bookmarks') },
-                { label: 'Completion',   value: `${completionPct}%`,              icon: TrendingUp, color: '#0D9488', onPress: () => router.push('/job-seeker/profile-wizard') },
+                { label: 'Completion',   value: `${completionPct}%`,              icon: TrendingUp, color: '#0D9488', onPress: () => router.push('/profile-edit') },
               ].map((stat) => (
                 <Pressable
                   key={stat.label}
@@ -345,7 +345,7 @@ export default function JobSeekerDashboard() {
             <View style={styles.section}>
               <Pressable
                 style={styles.cvBanner}
-                onPress={() => router.push('/job-seeker/profile-wizard')}
+                onPress={() => router.push('/profile-edit')}
                 accessibilityRole="button"
                 accessibilityLabel="Upload your CV"
               >
@@ -473,7 +473,7 @@ export default function JobSeekerDashboard() {
             <View style={styles.section}>
               <Pressable
                 style={styles.wizardCta}
-                onPress={() => router.push('/job-seeker/profile-wizard')}
+                onPress={() => router.push('/profile-edit')}
               >
                 <View style={styles.wizardCtaBg1} />
                 <View style={styles.wizardCtaBg2} />

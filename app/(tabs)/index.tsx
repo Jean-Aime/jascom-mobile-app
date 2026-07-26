@@ -31,15 +31,10 @@ import {
   Shield,
   Users,
 } from 'lucide-react-native';
-import {
-  mockJobs,
-  mockServices,
-  mockProfiles,
-  getCompanyById,
-  getProfileById,
-} from '@/src/data/mockData';
 import { useAuthStore } from '@/src/store/authStore';
 import { useRecommendedJobs, useRecommendedServices } from '@/src/hooks/useSmartPlatform';
+import { useSearchProfessionals } from '@/src/hooks/useJobSeeker';
+import { useServices } from '@/src/hooks/useServices';
 import { MatchScoreBadge } from '@/src/components/ui/MatchScoreBadge';
 import { calculateJobMatchScore } from '@/src/hooks/useSmartPlatform';
 
@@ -70,9 +65,12 @@ export default function HomeScreen() {
 
   const { data: recommendedJobs }     = useRecommendedJobs(5);
   const { data: recommendedServices } = useRecommendedServices(6);
+  const { data: featuredProfessionals = [] } = useSearchProfessionals();
+  const { data: fallbackServices = [] }      = useServices();
 
-  const displayJobs     = (recommendedJobs     ?? mockJobs.slice(0, 5))  as typeof mockJobs;
-  const displayServices = (recommendedServices ?? mockServices)           as typeof mockServices;
+  const displayJobs         = recommendedJobs     ?? [];
+  const displayServices     = (recommendedServices ?? fallbackServices).slice(0, 6);
+  const displayProfessionals = featuredProfessionals.slice(0, 6);
 
   const handleGuestBookmark = () => setShowGuestModal(true);
 
@@ -269,7 +267,7 @@ export default function HomeScreen() {
               <JobCard
                 key={job.id}
                 job={job}
-                company={getCompanyById(job.company_id)}
+                company={job.company ?? undefined}
                 variant="horizontal"
                 onPress={() => router.push(`/job/${job.id}`)}
                 onBookmark={handleGuestBookmark}
@@ -297,16 +295,14 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.hScroll}
           >
-            {mockProfiles
-              .filter((p) => p.role === 'professional')
-              .map((prof) => (
-                <ProfessionalCard
-                  key={prof.id}
-                  profile={prof}
-                  variant="horizontal"
-                  onPress={() => router.push(`/profile/${prof.id}`)}
-                />
-              ))}
+            {displayProfessionals.map((prof) => (
+              <ProfessionalCard
+                key={prof.id}
+                profile={prof}
+                variant="horizontal"
+                onPress={() => router.push(`/profile/${prof.id}`)}
+              />
+            ))}
           </ScrollView>
         </View>
 
@@ -369,11 +365,11 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.hScroll}
           >
-            {displayServices.slice(0, 6).map((service) => (
+            {displayServices.map((service) => (
               <ServiceCard
                 key={service.id}
                 service={service}
-                provider={getProfileById(service.provider_id)}
+                provider={service.provider ?? undefined}
                 variant="horizontal"
                 onPress={() => router.push(`/service/${service.id}`)}
               />
@@ -398,7 +394,7 @@ export default function HomeScreen() {
             <JobCard
               key={job.id}
               job={job}
-              company={getCompanyById(job.company_id)}
+              company={job.company ?? undefined}
               onPress={() => router.push(`/job/${job.id}`)}
               onBookmark={handleGuestBookmark}
               isGuest={isGuest}

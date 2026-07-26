@@ -3,6 +3,7 @@ import { View, ScrollView, StyleSheet, Pressable, Alert, Platform, ActivityIndic
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import { Text } from '@/src/components/ui/Text';
 import { Header } from '@/src/components/layout/Header';
 import { EmptyState } from '@/src/components/feedback/EmptyState';
@@ -56,12 +57,13 @@ export default function DocumentsScreen() {
 
       const bucket = docType.accept === 'image' ? 'avatars' : 'documents';
       const path   = `${docType.key}/${user.id}.${ext}`;
-      const response = await fetch(uri);
-      const blob = await response.blob();
+      const file = new FileSystem.File(uri);
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
 
       const { error: uploadError } = await supabase.storage
         .from(bucket)
-        .upload(path, blob, { contentType: mimeType, upsert: true });
+        .upload(path, bytes, { contentType: mimeType, upsert: true });
       if (uploadError) throw uploadError;
 
       const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
@@ -187,7 +189,7 @@ export default function DocumentsScreen() {
         })}
 
         {/* Profile completion tip */}
-        <Pressable style={s.tipCard} onPress={() => router.push('/profile-setup')}>
+        <Pressable style={s.tipCard} onPress={() => router.push('/profile-edit')}>
           <View style={s.tipIcon}>
             <User size={20} color={TEAL} strokeWidth={2} />
           </View>

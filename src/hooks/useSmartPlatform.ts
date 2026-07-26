@@ -797,7 +797,7 @@ export function useRecommendedJobs(limit = 5) {
         .limit(50);
       if (error) throw error;
 
-      const allJobs = (jobs ?? []) as unknown as Array<Job & { company: Profile | null }>;
+      const allJobs = (jobs ?? []) as unknown as Array<Job & { company: import('@/src/types').Company | null }>;
       if (!profile) return allJobs.slice(0, limit);
 
       const scored = allJobs.map((job) => ({

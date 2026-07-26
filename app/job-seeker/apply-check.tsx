@@ -138,12 +138,7 @@ export default function ApplyCheckScreen() {
                     key={req.key}
                     style={styles.requirementCard}
                     onPress={() => {
-                      const meta = REQUIREMENT_META[req.key];
-                      if (meta?.wizardStep) {
-                        router.push(`/job-seeker/profile-wizard?step=${meta.wizardStep}` as any);
-                      } else {
-                        router.push(req.route as any);
-                      }
+                      router.push('/profile-edit' as any);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`${req.label}. ${REQUIREMENT_META[req.key]?.description ?? ''} Tap to fix.`}
@@ -227,7 +222,7 @@ export default function ApplyCheckScreen() {
         ) : (
           <Pressable
             style={styles.wizardBtn}
-            onPress={() => router.push('/job-seeker/profile-wizard')}
+            onPress={() => router.push('/profile-edit')}
           >
             <Target size={18} color="#fff" strokeWidth={2} />
             <Text style={styles.applyBtnText}>Complete Profile Now</Text>

@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import * as FileSystem from 'expo-file-system';
 import { supabase } from '@/src/lib/supabase';
 import { useAuthStore } from '@/src/store/authStore';
 import type {
@@ -78,6 +79,12 @@ export function useProfileStrength() {
 
       score = Math.min(score, 100);
 
+      // Persist score back to DB (fire-and-forget — never blocks the UI)
+      void supabase
+        .from('profiles')
+        .update({ profile_strength: score })
+        .eq('id', user.id);
+
       const requirements: ProfileRequirement[] = [
         {
           key: 'email_verified',
@@ -95,43 +102,43 @@ export function useProfileStrength() {
           key: 'avatar',
           label: 'Profile Picture',
           completed: !!p?.avatar_url,
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
         {
           key: 'headline',
           label: 'Professional Headline',
           completed: !!(p?.professional_title && p.professional_title.length > 0),
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
         {
           key: 'summary',
           label: 'Professional Summary (50+ chars)',
           completed: !!(p?.professional_summary && p.professional_summary.length >= 50),
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
         {
           key: 'skills',
           label: 'At Least 3 Skills',
           completed: skillCount >= 3,
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
         {
           key: 'education',
           label: 'At Least One Education Record',
           completed: (education?.length ?? 0) > 0,
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
         {
           key: 'cv',
           label: 'CV / Resume Uploaded',
           completed: !!p?.cv_url,
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
         {
           key: 'preferences',
           label: 'Job Preferences Completed',
           completed: !!preferences?.is_completed,
-          route: '/job-seeker/profile-wizard',
+          route: '/profile-edit',
         },
       ];
 
@@ -375,11 +382,12 @@ export function useUploadAvatar() {
       if (!user) throw new Error('Not authenticated');
       // Path: {userId}/{timestamp}_{fileName} — bucket is 'avatars'
       const filePath = `${user.id}/${Date.now()}_${params.fileName}`;
-      const response = await fetch(params.uri);
-      const blob = await response.blob();
+      const file = new FileSystem.File(params.uri);
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(filePath, blob, { contentType: params.mimeType, upsert: true });
+        .upload(filePath, bytes, { contentType: params.mimeType, upsert: true });
       if (uploadError) throw uploadError;
       const {
         data: { publicUrl },
@@ -410,11 +418,12 @@ export function useUploadCV() {
       if (!user) throw new Error('Not authenticated');
       // CVs are private — stored under user's folder, accessed via signed URL
       const filePath = `${user.id}/${Date.now()}_${params.fileName}`;
-      const response = await fetch(params.uri);
-      const blob = await response.blob();
+      const file = new FileSystem.File(params.uri);
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
       const { error: uploadError } = await supabase.storage
         .from('documents')
-        .upload(filePath, blob, { contentType: params.mimeType, upsert: true });
+        .upload(filePath, bytes, { contentType: params.mimeType, upsert: true });
       if (uploadError) throw uploadError;
       // Generate a long-lived signed URL (10 years) for the CV
       const { data: signedData, error: signError } = await supabase.storage

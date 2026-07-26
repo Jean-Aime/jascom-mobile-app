@@ -4,6 +4,7 @@ import { useAuthStore } from '@/src/store/authStore';
 import type {
   Job, Company, JobApplication, Bookmark, Education, WorkExperience,
   UserSkill, Certificate, JobView, JobWithCompany, JobApplicationWithJob,
+  Profile, Review,
 } from '@/src/types';
 
 // ---- Jobs ----
@@ -207,21 +208,21 @@ export function useBookmarkedJobs() {
     queryKey: ['bookmarked-jobs', user?.id],
     queryFn: async () => {
       if (!user) return [];
-      const { data, error } = await supabase
+      // Fetch bookmark target_ids first, then join manually
+      const { data: bmarks, error: bErr } = await supabase
         .from('bookmarks')
-        .select(`
-          target_id,
-          job:jobs(
-            *,
-            company:companies(*)
-          )
-        `)
+        .select('target_id')
         .eq('user_id', user.id)
         .eq('target_type', 'job');
+      if (bErr) throw bErr;
+      const ids = (bmarks ?? []).map((b: { target_id: string }) => b.target_id);
+      if (ids.length === 0) return [];
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('*, company:companies(*)')
+        .in('id', ids);
       if (error) throw error;
-      return ((data ?? []) as unknown as Array<{ job: JobWithCompany | JobWithCompany[] }>)
-        .map((item) => Array.isArray(item.job) ? item.job[0] : item.job)
-        .filter(Boolean) as JobWithCompany[];
+      return (data ?? []) as unknown as JobWithCompany[];
     },
     enabled: !!user,
   });
@@ -637,3 +638,142 @@ export function useBookmarkedCompanies() {
 }
 
 // NOTE: useUploadAvatar is exported from useJobSeekerV2.ts - import from there.
+
+// ---- Public Profile (by ID) ----
+
+export function usePublicProfile(id: string) {
+  return useQuery({
+    queryKey: ['public-profile', id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Profile | null;
+    },
+    enabled: !!id,
+  });
+}
+
+export function usePublicProfileSkills(userId: string) {
+  return useQuery({
+    queryKey: ['public-profile-skills', userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('user_skills')
+        .select('*')
+        .eq('user_id', userId)
+        .order('is_primary', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as UserSkill[];
+    },
+    enabled: !!userId,
+  });
+}
+
+export function usePublicProfileExperience(userId: string) {
+  return useQuery({
+    queryKey: ['public-profile-experience', userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('work_experience')
+        .select('*')
+        .eq('user_id', userId)
+        .order('start_date', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as WorkExperience[];
+    },
+    enabled: !!userId,
+  });
+}
+
+export function usePublicProfileReviews(userId: string) {
+  return useQuery({
+    queryKey: ['public-profile-reviews', userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('reviews')
+        .select('*, author:profiles!author_id(*)')
+        .eq('target_type', 'user')
+        .eq('target_id', userId)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as unknown as Array<Review & { author: Profile | null }>;
+    },
+    enabled: !!userId,
+  });
+}
+
+// ---- Public Company (by ID) ----
+
+export function usePublicCompany(id: string) {
+  return useQuery({
+    queryKey: ['public-company', id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('companies')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Company | null;
+    },
+    enabled: !!id,
+  });
+}
+
+export function useSearchCompanies(search?: string) {
+  return useQuery({
+    queryKey: ['search-companies', search],
+    queryFn: async () => {
+      let query = supabase
+        .from('companies')
+        .select('*')
+        .order('name', { ascending: true });
+      if (search) {
+        query = query.or(`name.ilike.%${search}%,industry.ilike.%${search}%`);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as Company[];
+    },
+  });
+}
+
+export function useSearchProfessionals(search?: string) {
+  return useQuery({
+    queryKey: ['search-professionals', search],
+    queryFn: async () => {
+      let query = supabase
+        .from('profiles')
+        .select('*')
+        .eq('role', 'professional')
+        .order('rating', { ascending: false });
+      if (search) {
+        query = query.or(`full_name.ilike.%${search}%,professional_title.ilike.%${search}%`);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as Profile[];
+    },
+  });
+}
+
+export function usePublicCompanyJobs(companyId: string) {
+  return useQuery({
+    queryKey: ['public-company-jobs', companyId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('*, company:companies(*)')
+        .eq('company_id', companyId)
+        .eq('status', 'open')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as unknown as JobWithCompany[];
+    },
+    enabled: !!companyId,
+  });
+}

@@ -10,7 +10,7 @@ import { Avatar } from '@/src/components/ui/Avatar';
 import { MapPin, Navigation, Briefcase, Wrench, Building2, User } from 'lucide-react-native';
 import { useJobs } from '@/src/hooks/useJobSeeker';
 import { useServices } from '@/src/hooks/useServices';
-import { mockCompanies, mockProfiles } from '@/src/data/mockData';
+import { useSearchCompanies, useSearchProfessionals } from '@/src/hooks/useJobSeeker';
 import { useAuthStore } from '@/src/store/authStore';
 import { GuestBanner } from '@/src/components/feedback/GuestBanner';
 
@@ -35,13 +35,19 @@ export default function MapScreen() {
 
   const { data: jobs,     isLoading: jobsLoading }     = useJobs();
   const { data: services, isLoading: servicesLoading } = useServices();
+  const { data: companies = [], isLoading: companiesLoading } = useSearchCompanies();
+  const { data: professionals = [], isLoading: professionalsLoading } = useSearchProfessionals();
 
-  const isLoading = activeTab === 'jobs' ? jobsLoading : activeTab === 'services' ? servicesLoading : false;
+  const isLoading =
+    activeTab === 'jobs' ? jobsLoading
+    : activeTab === 'services' ? servicesLoading
+    : activeTab === 'companies' ? companiesLoading
+    : professionalsLoading;
 
   const nearbyJobs          = (jobs     ?? []).filter((j) => !!j.location).slice(0, 20);
   const nearbyServices      = (services ?? []).filter((s) => !!s.location).slice(0, 20);
-  const nearbyCompanies     = mockCompanies.filter((c) => !!c.location).slice(0, 20);
-  const nearbyProfessionals = mockProfiles.filter((p) => p.role === 'professional' && !!p.location).slice(0, 20);
+  const nearbyCompanies     = companies.filter((c) => !!c.location).slice(0, 20);
+  const nearbyProfessionals = professionals.filter((p) => !!p.location).slice(0, 20);
 
   const activeColor = tabs.find((t) => t.id === activeTab)?.color ?? '#2563EB';
 

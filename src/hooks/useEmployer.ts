@@ -141,17 +141,15 @@ export function useSubmitVerification() {
 
 export function useEmployerJobs(status?: JobStatus) {
   const user = useAuthStore((s) => s.user);
+  const { data: company } = useMyCompany();
   return useQuery({
-    queryKey: ['employer-jobs', user?.id, status],
+    queryKey: ['employer-jobs', user?.id, company?.id, status],
     queryFn: async () => {
-      if (!user) return [];
+      if (!user || !company) return [];
       let query = supabase
         .from('jobs')
-        .select(`
-          *,
-          company:companies(*)
-        `)
-        .eq('company.owner_id', user.id)
+        .select('*, company:companies(*)')
+        .eq('company_id', company.id)
         .order('created_at', { ascending: false });
       if (status) {
         query = query.eq('status', status);
@@ -160,7 +158,7 @@ export function useEmployerJobs(status?: JobStatus) {
       if (error) throw error;
       return (data ?? []) as unknown as JobWithCompany[];
     },
-    enabled: !!user,
+    enabled: !!user && !!company,
   });
 }
 
@@ -270,23 +268,28 @@ export function useJobApplicants(jobId: string) {
 
 export function useAllApplicants() {
   const user = useAuthStore((s) => s.user);
+  const { data: company } = useMyCompany();
   return useQuery({
-    queryKey: ['all-applicants', user?.id],
+    queryKey: ['all-applicants', user?.id, company?.id],
     queryFn: async () => {
-      if (!user) return [];
+      if (!user || !company) return [];
+      // Get job IDs for this company first, then fetch applications
+      const { data: jobIds, error: jobErr } = await supabase
+        .from('jobs')
+        .select('id')
+        .eq('company_id', company.id);
+      if (jobErr) throw jobErr;
+      const ids = (jobIds ?? []).map((j: { id: string }) => j.id);
+      if (ids.length === 0) return [];
       const { data, error } = await supabase
         .from('job_applications')
-        .select(`
-          *,
-          applicant:profiles!job_applications_applicant_id_fkey(*),
-          job:jobs(*, company:companies(*))
-        `)
-        .filter('job.company.owner_id', 'eq', user.id)
+        .select('*, applicant:profiles!job_applications_applicant_id_fkey(*), job:jobs(*, company:companies(*))')
+        .in('job_id', ids)
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as unknown as JobApplicationWithApplicant[];
     },
-    enabled: !!user,
+    enabled: !!user && !!company,
   });
 }
 
@@ -472,11 +475,12 @@ export function useEmployerDashboard() {
     queryFn: async () => {
       if (!user) return null;
 
-      // Fetch all jobs for this employer
-      const { data: jobs } = await supabase
+      // Fetch all jobs for this employer via company_id
+      const companyId = company?.id;
+      const { data: jobs } = companyId ? await supabase
         .from('jobs')
         .select('id, status, view_count, application_count')
-        .filter('company.owner_id', 'eq', user.id);
+        .eq('company_id', companyId) : { data: [] };
 
       const jobList = (jobs ?? []) as Pick<Job, 'id' | 'status' | 'view_count' | 'application_count'>[];
       const activeJobs = jobList.filter((j) => j.status === 'open').length;
@@ -484,11 +488,12 @@ export function useEmployerDashboard() {
       const closedJobs = jobList.filter((j) => j.status === 'closed' || j.status === 'filled').length;
       const totalViews = jobList.reduce((sum, j) => sum + (j.view_count ?? 0), 0);
 
-      // Fetch all applications for this employer's jobs
-      const { data: applications } = await supabase
+      // Fetch applications via job IDs
+      const jobIds = jobList.map((j) => j.id);
+      const { data: applications } = jobIds.length > 0 ? await supabase
         .from('job_applications')
         .select('id, status')
-        .filter('job.company.owner_id', 'eq', user.id);
+        .in('job_id', jobIds) : { data: [] };
 
       const appList = (applications ?? []) as Pick<JobApplication, 'id' | 'status'>[];
       const totalApplicants = appList.length;
@@ -527,23 +532,26 @@ export function useEmployerDashboard() {
 
 export function useRecentApplications() {
   const user = useAuthStore((s) => s.user);
+  const { data: company } = useMyCompany();
   return useQuery({
-    queryKey: ['recent-applications', user?.id],
+    queryKey: ['recent-applications', user?.id, company?.id],
     queryFn: async () => {
-      if (!user) return [];
+      if (!user || !company) return [];
+      const { data: jobIds } = await supabase
+        .from('jobs')
+        .select('id')
+        .eq('company_id', company.id);
+      const ids = (jobIds ?? []).map((j: { id: string }) => j.id);
+      if (ids.length === 0) return [];
       const { data, error } = await supabase
         .from('job_applications')
-        .select(`
-          *,
-          applicant:profiles!job_applications_applicant_id_fkey(*),
-          job:jobs(title, company:companies(name))
-        `)
-        .filter('job.company.owner_id', 'eq', user.id)
+        .select('*, applicant:profiles!job_applications_applicant_id_fkey(*), job:jobs(title, company:companies(name))')
+        .in('job_id', ids)
         .order('created_at', { ascending: false })
         .limit(5);
       if (error) throw error;
       return (data ?? []) as unknown as JobApplicationWithApplicant[];
     },
-    enabled: !!user,
+    enabled: !!user && !!company,
   });
 }
