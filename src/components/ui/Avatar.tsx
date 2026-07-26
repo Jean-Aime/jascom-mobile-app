@@ -1,20 +1,12 @@
-import { Image, View } from 'react-native';
-import { Text } from './Text';
+import { Image, View, Text, StyleSheet } from 'react-native';
 
 interface AvatarProps {
   uri?: string | null;
   name?: string;
   size?: number;
-  className?: string;
 }
 
-const colorPalette = [
-  'bg-primary-500',
-  'bg-secondary-500',
-  'bg-accent-500',
-  'bg-success-500',
-  'bg-danger-500',
-];
+const BG_COLORS = ['#3B82F6', '#14B8A6', '#F59E0B', '#22C55E', '#EF4444'];
 
 function getInitials(name?: string): string {
   if (!name) return '?';
@@ -23,36 +15,36 @@ function getInitials(name?: string): string {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
-function pickColor(name?: string): string {
-  if (!name) return colorPalette[0];
-  const hash = name.charCodeAt(0) % colorPalette.length;
-  return colorPalette[hash];
+function pickBg(name?: string): string {
+  if (!name) return BG_COLORS[0];
+  return BG_COLORS[name.charCodeAt(0) % BG_COLORS.length];
 }
 
-export function Avatar({ uri, name, size = 48, className }: AvatarProps) {
-  const fontSize = Math.floor(size * 0.4);
+export function Avatar({ uri, name, size = 48 }: AvatarProps) {
+  const radius = size / 2;
+  const fontSize = Math.floor(size * 0.38);
 
   if (uri) {
     return (
       <Image
         source={{ uri }}
-        style={{ width: size, height: size, borderRadius: size / 2 }}
-        className={className}
+        style={{ width: size, height: size, borderRadius: radius }}
       />
     );
   }
 
   return (
     <View
-      className={['items-center justify-center rounded-full', pickColor(name)].join(' ')}
-      style={{ width: size, height: size, borderRadius: size / 2 }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        backgroundColor: pickBg(name),
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
-      <Text
-        variant="h4"
-        weight="bold"
-        className="text-white"
-        style={{ fontSize }}
-      >
+      <Text style={{ fontSize, fontWeight: '700', color: '#fff', lineHeight: fontSize * 1.2 }}>
         {getInitials(name)}
       </Text>
     </View>

@@ -87,7 +87,7 @@ export default function SignUpScreen() {
         phone: values.phone, role: values.role,
       });
       setSuccess(true);
-      setTimeout(() => router.replace('/verify-email'), 800);
+      router.replace('/verify-email');
     } catch (error) {
       setSubmitError(getAuthErrorMessage(error));
     }

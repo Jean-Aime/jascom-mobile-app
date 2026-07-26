@@ -4,7 +4,7 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
-  Dimensions,
+  Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ import { useRecommendedJobs, useRecommendedServices } from '@/src/hooks/useSmart
 import { MatchScoreBadge } from '@/src/components/ui/MatchScoreBadge';
 import { calculateJobMatchScore } from '@/src/hooks/useSmartPlatform';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const SCREEN_WIDTH = Platform.OS === 'web' ? 430 : require('react-native').Dimensions.get('window').width;
 
 const categories = [
   { icon: Wrench,    label: 'Plumbing',   color: '#2563EB', bg: '#EFF6FF', route: '/(tabs)/services' as const },

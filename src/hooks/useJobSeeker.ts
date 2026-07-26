@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+﻿import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/src/lib/supabase';
 import { useAuthStore } from '@/src/store/authStore';
 import type {
@@ -71,7 +71,7 @@ export function useTrackJobView() {
   return useMutation({
     mutationFn: async (jobId: string) => {
       if (!user) return;
-      // upsert does not chain .eq() — the conflict target is the composite key
+      // upsert does not chain .eq() â€” the conflict target is the composite key
       const { error } = await supabase
         .from('job_views')
         .upsert(
@@ -591,10 +591,12 @@ export function useUpdateProfile() {
   const refreshProfile = useAuthStore((s) => s.refreshProfile);
   return useMutation({
     mutationFn: async (params: Record<string, unknown>) => {
+      const { id, ...updateFields } = params;
+      if (!id) throw new Error('Profile ID is required');
       const { data, error } = await supabase
         .from('profiles')
-        .update(params)
-        .eq('id', params.id as string)
+        .update(updateFields)
+        .eq('id', id as string)
         .select()
         .single();
       if (error) throw error;
@@ -633,3 +635,5 @@ export function useBookmarkedCompanies() {
     enabled: !!user,
   });
 }
+
+// NOTE: useUploadAvatar is exported from useJobSeekerV2.ts - import from there.

@@ -69,6 +69,10 @@ export default function ProfileWizard() {
   const [draft, setDraft]             = useState<DraftState>({});
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
   const [hydrated, setHydrated]       = useState(false);
+  const [saving, setSaving]           = useState(false);
+
+  // Each step registers its save fn here via useEffect
+  const stepSaveRef = useRef<(() => Promise<void>) | null>(null);
 
   const progressAnim = useRef(new Animated.Value(0)).current;
 
@@ -129,10 +133,15 @@ export default function ProfileWizard() {
     }).start();
   }, [progressAnim]);
 
-  const goNext = useCallback(() => {
+  const goNext = useCallback(async () => {
+    // Auto-save current step before advancing
+    if (stepSaveRef.current) {
+      setSaving(true);
+      try { await stepSaveRef.current(); } catch { /* errors shown inside step */ }
+      setSaving(false);
+    }
     setCompletedSteps((prev) => new Set(prev).add(currentStep));
     if (isLast) {
-      // Clear saved progress on finish
       AsyncStorage.removeItem(WIZARD_PROGRESS_KEY).catch(() => {});
       router.replace('/job-seeker/dashboard');
       return;
@@ -247,26 +256,34 @@ export default function ProfileWizard() {
             draft={draft}
             saveDraft={saveDraft}
             profile={profile}
+            registerSave={(fn) => { stepSaveRef.current = fn; }}
           />
         </ScrollView>
 
         {/* ── Bottom nav ── */}
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 8 }]}>
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 12 }]}>
           {!isFirst && (
-            <Pressable style={styles.backNavBtn} onPress={goBack}>
+            <Pressable style={styles.backNavBtn} onPress={goBack} accessibilityRole="button">
               <ArrowLeft size={18} color="#64748B" strokeWidth={2} />
-              <Text style={styles.backNavText}>Back</Text>
             </Pressable>
           )}
           <Pressable
-            style={[styles.nextBtn, { backgroundColor: step.color, flex: isFirst ? 1 : undefined }]}
+            style={[styles.nextBtn, { backgroundColor: step.color }, saving && { opacity: 0.7 }]}
             onPress={goNext}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={isLast ? 'Finish profile' : 'Save and continue'}
           >
-            <Text style={styles.nextBtnText}>{isLast ? 'Finish' : 'Continue'}</Text>
-            {isLast
-              ? <Check size={18} color="#fff" strokeWidth={2.5} />
-              : <ArrowRight size={18} color="#fff" strokeWidth={2.5} />
+            {saving
+              ? <ActivityIndicator color="#fff" size="small" />
+              : isLast
+                ? <Check size={18} color="#fff" strokeWidth={2.5} />
+                : null
             }
+            <Text style={styles.nextBtnText}>
+              {saving ? 'Saving…' : isLast ? 'Finish & Go to Dashboard' : 'Save & Continue'}
+            </Text>
+            {!saving && !isLast && <ArrowRight size={18} color="#fff" strokeWidth={2.5} />}
           </Pressable>
         </View>
 
@@ -278,26 +295,27 @@ export default function ProfileWizard() {
 // ── Step content router ───────────────────────────────────────────────────────
 
 function StepContent({
-  stepKey, stepColor, draft, saveDraft, profile,
+  stepKey, stepColor, draft, saveDraft, profile, registerSave,
 }: {
   stepKey: StepKey;
   stepColor: string;
   draft: DraftState;
   saveDraft: (key: StepKey, values: Record<string, unknown>) => void;
   profile: ReturnType<typeof useAuthStore.getState>['profile'];
+  registerSave: (fn: (() => Promise<void>) | null) => void;
 }) {
   switch (stepKey) {
-    case 'personal':     return <StepPersonal     color={stepColor} draft={draft.personal}     save={(v) => saveDraft('personal', v)}     profile={profile} />;
-    case 'address':      return <StepAddress       color={stepColor} draft={draft.address}      save={(v) => saveDraft('address', v)}      profile={profile} />;
-    case 'professional': return <StepProfessional  color={stepColor} draft={draft.professional} save={(v) => saveDraft('professional', v)} profile={profile} />;
+    case 'personal':     return <StepPersonal     color={stepColor} draft={draft.personal}     save={(v) => saveDraft('personal', v)}     profile={profile} registerSave={registerSave} />;
+    case 'address':      return <StepAddress       color={stepColor} draft={draft.address}      save={(v) => saveDraft('address', v)}      profile={profile} registerSave={registerSave} />;
+    case 'professional': return <StepProfessional  color={stepColor} draft={draft.professional} save={(v) => saveDraft('professional', v)} profile={profile} registerSave={registerSave} />;
     case 'education':    return <StepEducation     color={stepColor} />;
     case 'experience':   return <StepExperience    color={stepColor} />;
     case 'skills':       return <StepSkills        color={stepColor} />;
     case 'documents':    return <StepDocuments     color={stepColor} profile={profile} />;
     case 'certificates': return <StepCertificates  color={stepColor} />;
-    case 'portfolio':    return <StepPortfolio     color={stepColor} draft={draft.portfolio}    save={(v) => saveDraft('portfolio', v)}    profile={profile} />;
+    case 'portfolio':    return <StepPortfolio     color={stepColor} draft={draft.portfolio}    save={(v) => saveDraft('portfolio', v)}    profile={profile} registerSave={registerSave} />;
     case 'references':   return <StepReferences    color={stepColor} />;
-    case 'preferences':  return <StepPreferences   color={stepColor} />;
+    case 'preferences':  return <StepPreferences   color={stepColor} registerSave={registerSave} />;
     default:             return null;
   }
 }
@@ -401,6 +419,120 @@ function Field({ label, error, hint, required, style, ...rest }: FieldProps) {
   );
 }
 
+// ── MonthYearPicker — replaces raw date text inputs ─────────────────────────
+// Renders two scrollable selectors: Month and Year.
+// Value format: 'YYYY-MM' or '' for empty.
+
+const MONTHS = [
+  'Jan','Feb','Mar','Apr','May','Jun',
+  'Jul','Aug','Sep','Oct','Nov','Dec',
+];
+
+const CURRENT_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 60 }, (_, i) => String(CURRENT_YEAR - i));
+
+function MonthYearPicker({
+  label, value, onChange, error, required,
+}: {
+  label: string;
+  value: string;        // 'YYYY-MM' or ''
+  onChange: (v: string) => void;
+  error?: string;
+  required?: boolean;
+}) {
+  const parts  = value ? value.split('-') : [];
+  const selYear  = parts[0] ?? '';
+  const selMonth = parts[1] ?? '';
+
+  const setYear = (y: string) => {
+    const m = selMonth || '01';
+    onChange(y ? `${y}-${m}` : '');
+  };
+  const setMonth = (m: string) => {
+    const y = selYear || String(CURRENT_YEAR);
+    onChange(m ? `${y}-${m}` : '');
+  };
+
+  return (
+    <View style={stepStyles.fieldWrap}>
+      <View style={stepStyles.labelRow}>
+        <Text style={stepStyles.label}>
+          {label}{required && <Text style={stepStyles.labelRequired}> *</Text>}
+        </Text>
+      </View>
+      <View style={pickerStyles.row}>
+        {/* Month selector */}
+        <View style={[pickerStyles.box, error && pickerStyles.boxError, { flex: 1.4 }]}>
+          <Text style={pickerStyles.boxLabel}>Month</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={pickerStyles.scroll}
+          >
+            {MONTHS.map((m, i) => {
+              const val  = String(i + 1).padStart(2, '0');
+              const active = selMonth === val;
+              return (
+                <Pressable
+                  key={val}
+                  style={[pickerStyles.item, active && pickerStyles.itemActive]}
+                  onPress={() => setMonth(val)}
+                >
+                  <Text style={[pickerStyles.itemText, active && pickerStyles.itemTextActive]}>
+                    {m}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+        {/* Year selector */}
+        <View style={[pickerStyles.box, error && pickerStyles.boxError, { flex: 1 }]}>
+          <Text style={pickerStyles.boxLabel}>Year</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={pickerStyles.scroll}
+          >
+            {YEARS.map((y) => {
+              const active = selYear === y;
+              return (
+                <Pressable
+                  key={y}
+                  style={[pickerStyles.item, active && pickerStyles.itemActive]}
+                  onPress={() => setYear(y)}
+                >
+                  <Text style={[pickerStyles.itemText, active && pickerStyles.itemTextActive]}>
+                    {y}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </View>
+      {value ? (
+        <Text style={stepStyles.fieldHint}>
+          Selected: {MONTHS[parseInt(selMonth, 10) - 1]} {selYear}
+        </Text>
+      ) : null}
+      {error ? <Text style={stepStyles.fieldError}>{error}</Text> : null}
+    </View>
+  );
+}
+
+const pickerStyles = StyleSheet.create({
+  row:           { flexDirection: 'row', gap: 10 },
+  box:           { borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#F8FAFC', overflow: 'hidden' },
+  boxError:      { borderColor: '#EF4444' },
+  boxLabel:      { fontSize: 11, fontWeight: '600', color: '#94A3B8', paddingHorizontal: 10, paddingTop: 7, textTransform: 'uppercase', letterSpacing: 0.4 },
+  scroll:        { paddingHorizontal: 8, paddingBottom: 8, gap: 4, flexDirection: 'row', alignItems: 'center' },
+  item:          { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  itemActive:    { backgroundColor: '#2563EB' },
+  itemText:      { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  itemTextActive:{ color: '#fff' },
+});
+
 // ── Step 1: Personal Info ─────────────────────────────────────────────────────
 
 // Field-level errors type for this step
@@ -417,11 +549,12 @@ const GENDER_OPTIONS = [
   { value: 'other',  label: 'Other' },
 ] as const;
 
-function StepPersonal({ color, profile }: {
+function StepPersonal({ color, profile, registerSave }: {
   color: string;
   draft?: Record<string, unknown>;
   save: (v: Record<string, unknown>) => void;
   profile: ReturnType<typeof useAuthStore.getState>['profile'];
+  registerSave: (fn: (() => Promise<void>) | null) => void;
 }) {
   const updateProfile = useUpdateProfile();
   const user          = useAuthStore((s) => s.user);
@@ -429,7 +562,7 @@ function StepPersonal({ color, profile }: {
   // ── Local form state — seeded from existing profile ──
   const [firstName,   setFirstName]   = useState(profile?.first_name    ?? '');
   const [lastName,    setLastName]    = useState(profile?.last_name     ?? '');
-  const [dob,         setDob]         = useState(profile?.date_of_birth ?? '');
+  const [dob,         setDob]         = useState(profile?.date_of_birth ? profile.date_of_birth.slice(0,7) : '');
   const [gender,      setGender]      = useState(profile?.gender        ?? '');
   const [nationality, setNationality] = useState(profile?.nationality   ?? '');
   const [bio,         setBio]         = useState(profile?.bio           ?? '');
@@ -455,7 +588,7 @@ function StepPersonal({ color, profile }: {
 
     // Basic ISO date check — YYYY-MM-DD
     if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob))
-      next.dob = 'Use format YYYY-MM-DD (e.g. 1995-06-15).';
+      next.dob = 'Please select a valid month and year.';
 
     if (bio && bio.length > 500)
       next.bio = 'Bio must be 500 characters or less.';
@@ -476,7 +609,7 @@ function StepPersonal({ color, profile }: {
         first_name:    firstName.trim(),
         last_name:     lastName.trim(),
         full_name:     `${firstName.trim()} ${lastName.trim()}`,
-        date_of_birth: dob.trim()  || null,
+        date_of_birth: dob.trim() ? dob.trim() + '-01' : null,
         gender:        gender      || null,
         nationality:   nationality.trim() || null,
         bio:           bio.trim()  || null,
@@ -488,6 +621,10 @@ function StepPersonal({ color, profile }: {
       setApiError(msg);
     }
   }, [user, firstName, lastName, dob, gender, nationality, bio, validate, updateProfile]);
+
+  // Register auto-save for Continue button
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { registerSave(handleSave); return () => { registerSave(null); }; }, []);
 
   // ── Render ──
   return (
@@ -535,14 +672,10 @@ function StepPersonal({ color, profile }: {
       {/* ── Date of birth + Nationality ── */}
       <View style={stepStyles.card}>
         <Text style={stepStyles.cardSectionLabel}>Background</Text>
-        <Field
+        <MonthYearPicker
           label="Date of Birth"
           value={dob}
-          onChangeText={(t) => { setDob(t); setErrors((e) => ({ ...e, dob: undefined })); }}
-          placeholder="YYYY-MM-DD"
-          keyboardType="numeric"
-          maxLength={10}
-          hint="Format: YYYY-MM-DD  e.g. 1995-06-15"
+          onChange={(v) => { setDob(v); setErrors((e) => ({ ...e, dob: undefined })); }}
           error={errors.dob}
         />
         <Field
@@ -604,29 +737,12 @@ function StepPersonal({ color, profile }: {
         </View>
       ) : null}
 
-      {/* ── Save button ── */}
-      <Pressable
-        style={[
-          stepStyles.saveBtn,
-          { backgroundColor: color },
-          updateProfile.isPending && stepStyles.saveBtnDisabled,
-        ]}
-        onPress={handleSave}
-        disabled={updateProfile.isPending}
-        accessibilityRole="button"
-        accessibilityLabel="Save personal information"
-      >
-        {updateProfile.isPending ? (
-          <ActivityIndicator color="#fff" size="small" />
-        ) : (
-          <>
-            {saved && <Check size={16} color="#fff" strokeWidth={3} />}
-            <Text style={stepStyles.saveBtnText}>
-              {saved ? 'Saved!' : 'Save Personal Info'}
-            </Text>
-          </>
-        )}
-      </Pressable>
+      {saved ? (
+        <View style={stepStyles.savedBadge}>
+          <Check size={13} color="#16A34A" strokeWidth={3} />
+          <Text style={stepStyles.savedBadgeText}>Personal info saved</Text>
+        </View>
+      ) : null}
 
     </View>
   );
@@ -638,11 +754,12 @@ type AddressErrors = {
   country?: string;
 };
 
-function StepAddress({ color, profile }: {
+function StepAddress({ color, profile, registerSave }: {
   color: string;
   draft?: Record<string, unknown>;
   save: (v: Record<string, unknown>) => void;
   profile: ReturnType<typeof useAuthStore.getState>['profile'];
+  registerSave: (fn: (() => Promise<void>) | null) => void;
 }) {
   const updateProfile = useUpdateProfile();
   const user          = useAuthStore((s) => s.user);
@@ -691,6 +808,10 @@ function StepAddress({ color, profile }: {
       setApiError(msg);
     }
   }, [user, country, province, district, sector, address, location, validate, updateProfile]);
+
+  // Register auto-save for Continue button
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { registerSave(handleSave); return () => { registerSave(null); }; }, []);
 
   return (
     <View style={stepStyles.root}>
@@ -774,28 +895,12 @@ function StepAddress({ color, profile }: {
         </View>
       ) : null}
 
-      <Pressable
-        style={[
-          stepStyles.saveBtn,
-          { backgroundColor: color },
-          updateProfile.isPending && stepStyles.saveBtnDisabled,
-        ]}
-        onPress={handleSave}
-        disabled={updateProfile.isPending}
-        accessibilityRole="button"
-        accessibilityLabel="Save address"
-      >
-        {updateProfile.isPending ? (
-          <ActivityIndicator color="#fff" size="small" />
-        ) : (
-          <>
-            {saved && <Check size={16} color="#fff" strokeWidth={3} />}
-            <Text style={stepStyles.saveBtnText}>
-              {saved ? 'Saved!' : 'Save Address'}
-            </Text>
-          </>
-        )}
-      </Pressable>
+      {saved ? (
+        <View style={stepStyles.savedBadge}>
+          <Check size={13} color="#16A34A" strokeWidth={3} />
+          <Text style={stepStyles.savedBadgeText}>Address saved</Text>
+        </View>
+      ) : null}
 
     </View>
   );
@@ -816,11 +921,12 @@ const EMPLOYMENT_STATUS_OPTIONS = [
   { value: 'student',    label: 'Student' },
 ] as const;
 
-function StepProfessional({ color, profile }: {
+function StepProfessional({ color, profile, registerSave }: {
   color: string;
   draft?: Record<string, unknown>;
   save: (v: Record<string, unknown>) => void;
   profile: ReturnType<typeof useAuthStore.getState>['profile'];
+  registerSave: (fn: (() => Promise<void>) | null) => void;
 }) {
   const updateProfile = useUpdateProfile();
   const user          = useAuthStore((s) => s.user);
@@ -888,6 +994,10 @@ function StepProfessional({ color, profile }: {
       setApiError(msg);
     }
   }, [user, headline, summary, yearsExp, empStatus, validate, updateProfile]);
+
+  // Register auto-save for Continue button
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { registerSave(handleSave); return () => { registerSave(null); }; }, []);
 
   return (
     <View style={stepStyles.root}>
@@ -1001,28 +1111,12 @@ function StepProfessional({ color, profile }: {
         </View>
       ) : null}
 
-      <Pressable
-        style={[
-          stepStyles.saveBtn,
-          { backgroundColor: color },
-          updateProfile.isPending && stepStyles.saveBtnDisabled,
-        ]}
-        onPress={handleSave}
-        disabled={updateProfile.isPending}
-        accessibilityRole="button"
-        accessibilityLabel="Save professional information"
-      >
-        {updateProfile.isPending ? (
-          <ActivityIndicator color="#fff" size="small" />
-        ) : (
-          <>
-            {saved && <Check size={16} color="#fff" strokeWidth={3} />}
-            <Text style={stepStyles.saveBtnText}>
-              {saved ? 'Saved!' : 'Save Professional Info'}
-            </Text>
-          </>
-        )}
-      </Pressable>
+      {saved ? (
+        <View style={stepStyles.savedBadge}>
+          <Check size={13} color="#16A34A" strokeWidth={3} />
+          <Text style={stepStyles.savedBadgeText}>Professional info saved</Text>
+        </View>
+      ) : null}
 
     </View>
   );
@@ -1084,6 +1178,12 @@ function StepEducation({ color }: { color: string }) {
     return Object.keys(next).length === 0;
   }, [form]);
 
+  // Convert YYYY-MM to YYYY-MM-01 for Postgres date columns
+  const toDbDate = (val: string) => {
+    if (!val) return null;
+    return /^\d{4}-\d{2}$/.test(val) ? `${val}-01` : val;
+  };
+
   const handleSave = useCallback(async () => {
     if (!form || !validate()) return;
     setApiError('');
@@ -1093,8 +1193,8 @@ function StepEducation({ color }: { color: string }) {
         institution:    form.institution.trim(),
         degree:         form.degree.trim(),
         field_of_study: form.field_of_study.trim() || null,
-        start_date:     form.start_date.trim()     || null,
-        end_date:       form.is_current ? null : (form.end_date.trim() || null),
+        start_date:     toDbDate(form.start_date.trim()),
+        end_date:       form.is_current ? null : toDbDate(form.end_date.trim()),
         is_current:     form.is_current,
       });
       closeForm();
@@ -1156,28 +1256,21 @@ function StepEducation({ color }: { color: string }) {
 
         <View style={stepStyles.card}>
           <Text style={stepStyles.cardSectionLabel}>Dates</Text>
-          <Text style={stepStyles.cardSectionHint}>Use YYYY-MM format, e.g. 2019-09</Text>
           <View style={stepStyles.row}>
             <View style={{ flex: 1 }}>
-              <Field
+              <MonthYearPicker
                 label="Start Date"
                 value={form.start_date}
-                onChangeText={(t) => set('start_date', t)}
-                placeholder="2019-09"
-                keyboardType="numeric"
-                maxLength={7}
+                onChange={(v) => set('start_date', v)}
                 error={errors.start_date}
               />
             </View>
             {!form.is_current && (
               <View style={{ flex: 1 }}>
-                <Field
+                <MonthYearPicker
                   label="End Date"
                   value={form.end_date}
-                  onChangeText={(t) => set('end_date', t)}
-                  placeholder="2023-06"
-                  keyboardType="numeric"
-                  maxLength={7}
+                  onChange={(v) => set('end_date', v)}
                   error={errors.end_date}
                 />
               </View>
@@ -1369,6 +1462,12 @@ function StepExperience({ color }: { color: string }) {
     return Object.keys(next).length === 0;
   }, [form]);
 
+  // Convert YYYY-MM to YYYY-MM-01 for Postgres date columns
+  const toDbDate = (val: string) => {
+    if (!val) return null;
+    return /^\d{4}-\d{2}$/.test(val) ? `${val}-01` : val;
+  };
+
   const handleSave = useCallback(async () => {
     if (!form || !validate()) return;
     setApiError('');
@@ -1378,8 +1477,8 @@ function StepExperience({ color }: { color: string }) {
         company:          form.company.trim(),
         position:         form.position.trim(),
         employment_type:  form.employment_type || null,
-        start_date:       form.start_date.trim() || null,
-        end_date:         form.is_current ? null : (form.end_date.trim() || null),
+        start_date:       toDbDate(form.start_date.trim()),
+        end_date:         form.is_current ? null : toDbDate(form.end_date.trim()),
         is_current:       form.is_current,
         responsibilities: form.responsibilities.trim() || null,
         achievements:     form.achievements.trim()     || null,
@@ -1457,28 +1556,21 @@ function StepExperience({ color }: { color: string }) {
 
         <View style={stepStyles.card}>
           <Text style={stepStyles.cardSectionLabel}>Dates</Text>
-          <Text style={stepStyles.cardSectionHint}>Use YYYY-MM format, e.g. 2021-03</Text>
           <View style={stepStyles.row}>
             <View style={{ flex: 1 }}>
-              <Field
+              <MonthYearPicker
                 label="Start Date"
                 value={form.start_date}
-                onChangeText={(t) => set('start_date', t)}
-                placeholder="2021-03"
-                keyboardType="numeric"
-                maxLength={7}
+                onChange={(v) => set('start_date', v)}
                 error={errors.start_date}
               />
             </View>
             {!form.is_current && (
               <View style={{ flex: 1 }}>
-                <Field
+                <MonthYearPicker
                   label="End Date"
                   value={form.end_date}
-                  onChangeText={(t) => set('end_date', t)}
-                  placeholder="2023-12"
-                  keyboardType="numeric"
-                  maxLength={7}
+                  onChange={(v) => set('end_date', v)}
                   error={errors.end_date}
                 />
               </View>
@@ -2472,11 +2564,12 @@ function validateUrl(val: string): string | undefined {
   return URL_RE.test(val) ? undefined : 'Must be a valid URL starting with http:// or https://';
 }
 
-function StepPortfolio({ color, profile }: {
+function StepPortfolio({ color, profile, registerSave }: {
   color: string;
   draft?: Record<string, unknown>;
   save: (v: Record<string, unknown>) => void;
   profile: ReturnType<typeof useAuthStore.getState>['profile'];
+  registerSave: (fn: (() => Promise<void>) | null) => void;
 }) {
   const updateProfile = useUpdateProfile();
   const user          = useAuthStore((s) => s.user);
@@ -2532,6 +2625,10 @@ function StepPortfolio({ color, profile }: {
     user, portfolioWebsite, githubUrl, linkedinUrl,
     behanceUrl, dribbbleUrl, personalWebsite, validate, updateProfile,
   ]);
+
+  // Register auto-save for Continue button
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { registerSave(handleSave); return () => { registerSave(null); }; }, []);
 
   return (
     <View style={stepStyles.root}>
@@ -2616,28 +2713,13 @@ function StepPortfolio({ color, profile }: {
         </View>
       ) : null}
 
-      <Pressable
-        style={[
-          stepStyles.saveBtn,
-          { backgroundColor: color },
-          updateProfile.isPending && stepStyles.saveBtnDisabled,
-        ]}
-        onPress={handleSave}
-        disabled={updateProfile.isPending}
-        accessibilityRole="button"
-        accessibilityLabel="Save portfolio links"
-      >
-        {updateProfile.isPending ? (
-          <ActivityIndicator color="#fff" size="small" />
-        ) : (
-          <>
-            {saved && <Check size={16} color="#fff" strokeWidth={3} />}
-            <Text style={stepStyles.saveBtnText}>
-              {saved ? 'Saved!' : 'Save Links'}
-            </Text>
-          </>
-        )}
-      </Pressable>
+      {saved ? (
+        <View style={stepStyles.savedBadge}>
+          <Check size={13} color="#16A34A" strokeWidth={3} />
+          <Text style={stepStyles.savedBadgeText}>Links saved</Text>
+        </View>
+      ) : null}
+
     </View>
   );
 }
@@ -2955,21 +3037,39 @@ function toggleItem(arr: string[], val: string): string[] {
   return arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val];
 }
 
-function StepPreferences({ color }: { color: string }) {
+function StepPreferences({ color, registerSave }: { color: string; registerSave: (fn: (() => Promise<void>) | null) => void }) {
   const { data: existing } = useJobPreferences();
   const savePrefs = useSaveJobPreferences();
 
-  const [industries,    setIndustries]    = useState<string[]>(existing?.preferred_industries         ?? []);
-  const [categories,    setCategories]    = useState<string[]>(existing?.preferred_categories         ?? []);
-  const [jobTypes,      setJobTypes]      = useState<string[]>(existing?.preferred_job_types          ?? []);
-  const [arrangements,  setArrangements]  = useState<string[]>(existing?.preferred_work_arrangements  ?? []);
-  const [locations,     setLocations]     = useState<string[]>(existing?.preferred_locations          ?? []);
+  const [industries,    setIndustries]    = useState<string[]>([]);
+  const [categories,    setCategories]    = useState<string[]>([]);
+  const [jobTypes,      setJobTypes]      = useState<string[]>([]);
+  const [arrangements,  setArrangements]  = useState<string[]>([]);
+  const [locations,     setLocations]     = useState<string[]>([]);
   const [locationInput, setLocationInput] = useState('');
-  const [salaryMin,     setSalaryMin]     = useState(existing?.salary_min != null ? String(existing.salary_min) : '');
-  const [salaryMax,     setSalaryMax]     = useState(existing?.salary_max != null ? String(existing.salary_max) : '');
-  const [currency,      setCurrency]      = useState(existing?.salary_currency ?? 'USD');
-  const [availability,  setAvailability]  = useState(existing?.availability    ?? '');
-  const [relocate,      setRelocate]      = useState(existing?.willing_to_relocate ?? false);
+  const [salaryMin,     setSalaryMin]     = useState('');
+  const [salaryMax,     setSalaryMax]     = useState('');
+  const [currency,      setCurrency]      = useState('USD');
+  const [availability,  setAvailability]  = useState('');
+  const [relocate,      setRelocate]      = useState(false);
+  const [seeded,        setSeeded]        = useState(false);
+
+  // Seed form once existing preferences load from DB
+  useEffect(() => {
+    if (existing && !seeded) {
+      setIndustries(existing.preferred_industries ?? []);
+      setCategories(existing.preferred_categories ?? []);
+      setJobTypes(existing.preferred_job_types ?? []);
+      setArrangements(existing.preferred_work_arrangements ?? []);
+      setLocations(existing.preferred_locations ?? []);
+      setSalaryMin(existing.salary_min != null ? String(existing.salary_min) : '');
+      setSalaryMax(existing.salary_max != null ? String(existing.salary_max) : '');
+      setCurrency(existing.salary_currency ?? 'USD');
+      setAvailability(existing.availability ?? '');
+      setRelocate(existing.willing_to_relocate ?? false);
+      setSeeded(true);
+    }
+  }, [existing, seeded]);
 
   const [errors,   setErrors]   = useState<PrefErrors>({});
   const [saved,    setSaved]    = useState(false);
@@ -3022,6 +3122,10 @@ function StepPreferences({ color }: { color: string }) {
       setApiError(err instanceof Error ? err.message : 'Failed to save.');
     }
   }, [industries, categories, jobTypes, arrangements, locations, salaryMin, salaryMax, currency, availability, relocate, validate, savePrefs]);
+
+  // Register auto-save for Continue button
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { registerSave(handleSave); return () => { registerSave(null); }; }, []);
 
   return (
     <View style={stepStyles.root}>
@@ -3231,26 +3335,13 @@ function StepPreferences({ color }: { color: string }) {
         </View>
       ) : null}
 
-      <Pressable
-        style={[
-          stepStyles.saveBtn,
-          { backgroundColor: color },
-          savePrefs.isPending && stepStyles.saveBtnDisabled,
-        ]}
-        onPress={handleSave}
-        disabled={savePrefs.isPending}
-        accessibilityRole="button"
-        accessibilityLabel="Save job preferences"
-      >
-        {savePrefs.isPending ? (
-          <ActivityIndicator color="#fff" size="small" />
-        ) : (
-          <>
-            {saved && <Check size={16} color="#fff" strokeWidth={3} />}
-            <Text style={stepStyles.saveBtnText}>{saved ? 'Saved!' : 'Save Preferences'}</Text>
-          </>
-        )}
-      </Pressable>
+      {saved ? (
+        <View style={stepStyles.savedBadge}>
+          <Check size={13} color="#16A34A" strokeWidth={3} />
+          <Text style={stepStyles.savedBadgeText}>Preferences saved</Text>
+        </View>
+      ) : null}
+
     </View>
   );
 }
@@ -3292,24 +3383,46 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32 },
 
   bottomBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 20, paddingTop: 12,
-    backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#F1F5F9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: -3 },
+    elevation: 8,
   },
   backNavBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 16, paddingVertical: 14,
-    borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0',
+    width: 48,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
     backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backNavText: { fontSize: 14, fontWeight: '600', color: '#64748B' },
   nextBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, paddingVertical: 14, borderRadius: 12,
-    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 }, elevation: 3,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 16,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
   },
-  nextBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  nextBtnText: { fontSize: 15, fontWeight: '700', color: '#fff', letterSpacing: 0.2 },
 });
 
 const stepStyles = StyleSheet.create({
@@ -3609,6 +3722,21 @@ const stepStyles = StyleSheet.create({
   },
   placeholderText: { fontSize: 13, color: '#94A3B8', textAlign: 'center', lineHeight: 20 },
 
+  // ── Saved badge (replaces save button) ──
+  savedBadge: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    alignSelf: 'flex-start' as const,
+  },
+  savedBadgeText: { fontSize: 13, fontWeight: '600' as const, color: '#16A34A' },
+
   // ── Summary 50-char progress bar (Step 3) ──
   summaryProgressTrack: {
     height: 6,
@@ -3626,3 +3754,4 @@ const stepStyles = StyleSheet.create({
     marginTop: 2,
   },
 });
+

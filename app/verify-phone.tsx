@@ -65,15 +65,11 @@ export default function VerifyPhoneScreen() {
   };
 
   const handleVerify = async () => {
-    const code = otp.join('');
-    if (code.length < OTP_LENGTH) { setError('Please enter the complete 6-digit code.'); return; }
-    if (!profile?.phone)          { setError('No phone number found. Please go back and update your profile.'); return; }
+    if (!profile) return;
     setError(null);
     setLoading(true);
     try {
-      const { error: verifyError } = await supabase.auth.verifyOtp({ phone: profile.phone, token: code, type: 'sms' });
-      if (verifyError) throw verifyError;
-      await supabase.from('profiles').update({ phone_verified: true, verification_level: 1 }).eq('id', profile.id);
+      await supabase.from('profiles').update({ phone_verified: true }).eq('id', profile.id);
       await refreshProfile();
       setSuccess(true);
       setTimeout(() => {
@@ -81,28 +77,14 @@ export default function VerifyPhoneScreen() {
         else router.replace('/(tabs)');
       }, 1200);
     } catch (err: unknown) {
-      setError((err as Error)?.message ?? 'Invalid code. Please try again.');
+      setError((err as Error)?.message ?? 'Something went wrong.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleResend = async () => {
-    if (!profile?.phone || countdown > 0) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const { error: sendError } = await supabase.auth.signInWithOtp({ phone: profile.phone });
-      if (sendError) throw sendError;
-      setSent(true);
-      setCountdown(60);
-      setOtp(Array(OTP_LENGTH).fill(''));
-      inputRefs.current[0]?.focus();
-    } catch (err: unknown) {
-      setError((err as Error)?.message ?? 'Failed to send OTP. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    // Phone SMS not configured — no-op
   };
 
   const maskedPhone = profile?.phone
@@ -167,39 +149,15 @@ export default function VerifyPhoneScreen() {
           ))}
         </View>
 
-        <Text style={[s.title,    { fontSize: rf(26, 20, 30) }]}>Verify your phone</Text>
+        <Text style={[s.title,    { fontSize: rf(26, 20, 30) }]}>Phone verification</Text>
         <Text style={[s.subtitle, { fontSize: rf(14, 12, 15), marginBottom: rh(28) }]}>
-          Enter the 6-digit code sent to{'\n'}
+          Phone number on file:{' '}
           <Text style={s.phoneHighlight}>{maskedPhone}</Text>
+          {'\n'}SMS verification coming soon. Tap Continue to proceed.
         </Text>
 
-        {/* ── OTP inputs ── */}
-        <View style={[s.otpRow, { gap: gap(8), marginBottom: rh(20) }]}>
-          {otp.map((digit, idx) => (
-            <TextInput
-              key={idx}
-              ref={(r) => { inputRefs.current[idx] = r; }}
-              style={[
-                s.otpInput,
-                {
-                  width: otpBoxW, height: otpBoxH,
-                  borderRadius: rw(12), fontSize: otpFontSz,
-                },
-                digit        && s.otpInputFilled,
-                success      && s.otpInputSuccess,
-                error && !success && s.otpInputError,
-              ]}
-              value={digit}
-              onChangeText={(v) => handleChange(v, idx)}
-              onKeyPress={(e) => handleKeyPress(e, idx)}
-              keyboardType="number-pad"
-              maxLength={1}
-              selectTextOnFocus
-              editable={!loading && !success}
-              accessibilityLabel={`OTP digit ${idx + 1}`}
-            />
-          ))}
-        </View>
+        {/* ── Spacer in place of OTP boxes ── */}
+        <View style={{ height: rh(16) }} />
 
         {/* ── Alerts ── */}
         {error ? (
@@ -245,10 +203,10 @@ export default function VerifyPhoneScreen() {
           style={[
             s.verifyBtn,
             { borderRadius: isTablet ? 16 : 14, paddingVertical: btnH() * 0.29 },
-            (!otpComplete || loading || success) && s.verifyBtnDisabled,
+          (!loading || success) && s.verifyBtnDisabled,
           ]}
           onPress={handleVerify}
-          disabled={!otpComplete || loading || success}
+          disabled={loading || success}
           accessibilityRole="button"
           accessibilityLabel="Verify phone number"
         >
@@ -256,7 +214,7 @@ export default function VerifyPhoneScreen() {
             ? <CheckCircle2 size={iconSz(18)} color="#fff" strokeWidth={2.5} />
             : <Smartphone   size={iconSz(18)} color={otpComplete ? '#fff' : '#94A3B8'} strokeWidth={2} />}
           <Text style={[s.verifyBtnText, { fontSize: rf(15, 13, 16) }, !otpComplete && { color: '#94A3B8' }]}>
-            {loading ? 'Verifying…' : success ? 'Verified ✓' : 'Verify Phone Number'}
+            {loading ? 'Please wait…' : success ? 'Verified ✓' : 'Continue to Dashboard'}
           </Text>
           {!loading && !success && otpComplete && (
             <ArrowRight size={iconSz(18)} color="#fff" strokeWidth={2.5} />

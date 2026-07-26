@@ -10,7 +10,9 @@
 
 import { Dimensions, PixelRatio, Platform } from 'react-native';
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
+const WEB_MAX = 430;
+const { width: _W, height: SCREEN_H } = Dimensions.get('window');
+const SCREEN_W = Platform.OS === 'web' ? Math.min(_W, WEB_MAX) : _W;
 
 // ── Device class flags ────────────────────────────────────────────────────────
 export const isSmallPhone  = SCREEN_W < 375;

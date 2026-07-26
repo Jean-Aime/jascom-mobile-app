@@ -1,113 +1,161 @@
-import { View, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from '@/src/components/ui/Text';
 import { Header } from '@/src/components/layout/Header';
 import { JobCard } from '@/src/components/cards/JobCard';
 import { EmptyState } from '@/src/components/feedback/EmptyState';
 import { ListSkeleton } from '@/src/components/feedback/Skeletons';
-import { Card } from '@/src/components/ui/Card';
 import { Avatar } from '@/src/components/ui/Avatar';
-import { Badge } from '@/src/components/ui/Badge';
-import { Clock, Eye, Briefcase, Heart, AlertCircle } from 'lucide-react-native';
+import { Clock, Eye, Briefcase, Heart, AlertCircle, ChevronRight, TrendingUp } from 'lucide-react-native';
 import { useRecentlyViewedJobs, useMyApplications, useBookmarkedJobs } from '@/src/hooks/useJobSeeker';
 
+const STATUS_COLORS: Record<string, string> = {
+  submitted: '#2563EB', reviewed: '#64748B', shortlisted: '#0F766E',
+  interview: '#8B5CF6', offered: '#16A34A', rejected: '#EF4444', withdrawn: '#94A3B8',
+};
+
 export default function ActivityScreen() {
-  const { data: recentJobs, isLoading: recentLoading, error: recentError } = useRecentlyViewedJobs();
-  const { data: applications, isLoading: appsLoading, error: appsError } = useMyApplications();
-  const { data: savedJobs, isLoading: savedLoading, error: savedError } = useBookmarkedJobs();
+  const { data: recentJobs,   isLoading: recentLoading,  error: recentError  } = useRecentlyViewedJobs();
+  const { data: applications, isLoading: appsLoading,    error: appsError    } = useMyApplications();
+  const { data: savedJobs,    isLoading: savedLoading,   error: savedError   } = useBookmarkedJobs();
+
+  if (recentError || appsError || savedError) return (
+    <View style={s.root}>
+      <Header title="Activity" subtitle="Your recent activity" showActions />
+      <EmptyState icon={<AlertCircle size={56} color="#EF4444" strokeWidth={1.5} />} title="Something went wrong" description="We couldn't load your activity." />
+    </View>
+  );
+
+  const totalActivity = (recentJobs?.length ?? 0) + (applications?.length ?? 0) + (savedJobs?.length ?? 0);
 
   return (
-    <View className="flex-1 bg-neutral-50">
+    <View style={s.root}>
       <Header title="Activity" subtitle="Your recent activity" showActions />
 
-      {recentError || appsError || savedError ? (
-        <EmptyState
-          icon={<AlertCircle size={56} color="#EF4444" strokeWidth={1.5} />}
-          title="Something went wrong"
-          description="We couldn't load your activity. Try again later."
-        />
-      ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-          {/* Recently Viewed */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIcon}><Eye size={18} color="#2563EB" strokeWidth={2} /></View>
-              <Text variant="h4" weight="bold" className="text-neutral-900">Recently Viewed</Text>
-            </View>
-            {recentLoading ? (
-              <View style={{ paddingHorizontal: 20 }}><ListSkeleton count={2} /></View>
-            ) : recentJobs && recentJobs.length > 0 ? (
-              <View style={{ paddingHorizontal: 20 }}>
-                {recentJobs.slice(0, 5).map((job) => (
-                  <JobCard key={job.id} job={job} company={job.company ?? undefined} onPress={() => router.push(`/job/${job.id}`)} />
-                ))}
-              </View>
-            ) : (
-              <Text variant="body" className="text-neutral-400 px-5">No recently viewed jobs.</Text>
-            )}
-          </View>
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* Applied Jobs */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIcon}><Briefcase size={18} color="#14B8A6" strokeWidth={2} /></View>
-              <Text variant="h4" weight="bold" className="text-neutral-900">Applied Jobs</Text>
-            </View>
-            {appsLoading ? (
-              <View style={{ paddingHorizontal: 20 }}><ListSkeleton count={2} /></View>
-            ) : applications && applications.length > 0 ? (
-              <View style={{ paddingHorizontal: 20 }}>
-                {applications.slice(0, 5).map((app) => {
-                  const job = app.job;
-                  const company = job?.company;
-                  return (
-                    <Pressable key={app.id} onPress={() => job ? router.push(`/job/${job.id}`) : undefined}>
-                      <Card className="mb-3">
-                        <View style={styles.appRow}>
-                          <Avatar name={company?.name ?? 'Company'} uri={company?.logo_url} size={40} />
-                          <View style={{ flex: 1, marginLeft: 12 }}>
-                            <Text variant="label" weight="semiBold" className="text-neutral-900" numberOfLines={1}>{job?.title ?? 'Unknown'}</Text>
-                            <Text variant="caption" className="text-neutral-500">{company?.name}</Text>
-                          </View>
-                          <Badge variant="primary">{app.status}</Badge>
-                        </View>
-                      </Card>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : (
-              <Text variant="body" className="text-neutral-400 px-5">No applications yet.</Text>
-            )}
+        {/* Summary strip */}
+        <View style={s.summaryRow}>
+          <View style={s.summaryItem}>
+            <Eye size={18} color="#2563EB" strokeWidth={2} />
+            <Text style={s.summaryValue}>{recentJobs?.length ?? 0}</Text>
+            <Text style={s.summaryLabel}>Viewed</Text>
           </View>
+          <View style={s.summaryDivider} />
+          <View style={s.summaryItem}>
+            <Briefcase size={18} color="#14B8A6" strokeWidth={2} />
+            <Text style={s.summaryValue}>{applications?.length ?? 0}</Text>
+            <Text style={s.summaryLabel}>Applied</Text>
+          </View>
+          <View style={s.summaryDivider} />
+          <View style={s.summaryItem}>
+            <Heart size={18} color="#F59E0B" strokeWidth={2} />
+            <Text style={s.summaryValue}>{savedJobs?.length ?? 0}</Text>
+            <Text style={s.summaryLabel}>Saved</Text>
+          </View>
+        </View>
 
-          {/* Saved Jobs */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionIcon}><Heart size={18} color="#F59E0B" strokeWidth={2} /></View>
-              <Text variant="h4" weight="bold" className="text-neutral-900">Saved Jobs</Text>
-            </View>
-            {savedLoading ? (
-              <View style={{ paddingHorizontal: 20 }}><ListSkeleton count={2} /></View>
-            ) : savedJobs && savedJobs.length > 0 ? (
-              <View style={{ paddingHorizontal: 20 }}>
-                {savedJobs.slice(0, 5).map((job) => (
-                  <JobCard key={job.id} job={job} company={job.company ?? undefined} onPress={() => router.push(`/job/${job.id}`)} />
-                ))}
-              </View>
-            ) : (
-              <Text variant="body" className="text-neutral-400 px-5">No saved jobs yet.</Text>
-            )}
-          </View>
-        </ScrollView>
-      )}
+        {totalActivity === 0 && !recentLoading && !appsLoading && !savedLoading ? (
+          <EmptyState icon={<TrendingUp size={56} color="#2563EB" strokeWidth={1.5} />} title="No activity yet" description="Start browsing jobs to see your activity here." />
+        ) : null}
+
+        {/* Recently Viewed */}
+        <Section title="Recently Viewed" icon={<Eye size={16} color="#2563EB" strokeWidth={2} />} iconBg="#EFF6FF" count={recentJobs?.length}>
+          {recentLoading ? <ListSkeleton count={2} /> : recentJobs && recentJobs.length > 0 ? (
+            recentJobs.slice(0, 5).map((job) => (
+              <JobCard key={job.id} job={job} company={job.company ?? undefined} onPress={() => router.push(`/job/${job.id}`)} />
+            ))
+          ) : <EmptyRow text="No recently viewed jobs." />}
+        </Section>
+
+        {/* Applied Jobs */}
+        <Section title="Applied Jobs" icon={<Briefcase size={16} color="#14B8A6" strokeWidth={2} />} iconBg="#F0FDFA" count={applications?.length}>
+          {appsLoading ? <ListSkeleton count={2} /> : applications && applications.length > 0 ? (
+            applications.slice(0, 5).map((app) => {
+              const job = app.job;
+              const company = job?.company;
+              const statusColor = STATUS_COLORS[app.status] ?? '#64748B';
+              return (
+                <Pressable key={app.id} style={({ pressed }) => [s.appCard, pressed && s.cardPressed]} onPress={() => job ? router.push(`/job/${job.id}`) : undefined}>
+                  <Avatar name={company?.name ?? 'Co'} uri={company?.logo_url} size={42} />
+                  <View style={s.appInfo}>
+                    <Text style={s.appTitle} numberOfLines={1}>{job?.title ?? 'Unknown'}</Text>
+                    <Text style={s.appCompany}>{company?.name ?? '—'}</Text>
+                  </View>
+                  <View style={[s.statusDot, { backgroundColor: statusColor + '20' }]}>
+                    <Text style={[s.statusText, { color: statusColor }]}>{app.status.replace(/\b\w/g, c => c.toUpperCase())}</Text>
+                  </View>
+                  <ChevronRight size={15} color="#CBD5E1" strokeWidth={2} />
+                </Pressable>
+              );
+            })
+          ) : <EmptyRow text="No applications yet." />}
+        </Section>
+
+        {/* Saved Jobs */}
+        <Section title="Saved Jobs" icon={<Heart size={16} color="#F59E0B" strokeWidth={2} />} iconBg="#FFFBEB" count={savedJobs?.length}>
+          {savedLoading ? <ListSkeleton count={2} /> : savedJobs && savedJobs.length > 0 ? (
+            savedJobs.slice(0, 5).map((job) => (
+              <JobCard key={job.id} job={job} company={job.company ?? undefined} onPress={() => router.push(`/job/${job.id}`)} />
+            ))
+          ) : <EmptyRow text="No saved jobs yet." />}
+        </Section>
+
+        <View style={{ height: 32 }} />
+      </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  section: { marginTop: 20 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, marginBottom: 12 },
-  sectionIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' },
-  appRow: { flexDirection: 'row', alignItems: 'center' },
+function Section({ title, icon, iconBg, count, children }: { title: string; icon: React.ReactNode; iconBg: string; count?: number; children: React.ReactNode }) {
+  return (
+    <View style={s.section}>
+      <View style={s.sectionHeader}>
+        <View style={[s.sectionIconWrap, { backgroundColor: iconBg }]}>{icon}</View>
+        <Text style={s.sectionTitle}>{title}</Text>
+        {count !== undefined && count > 0 ? <View style={s.sectionBadge}><Text style={s.sectionBadgeText}>{count}</Text></View> : null}
+      </View>
+      <View style={s.sectionBody}>{children}</View>
+    </View>
+  );
+}
+
+function EmptyRow({ text }: { text: string }) {
+  return <Text style={s.emptyRow}>{text}</Text>;
+}
+
+const s = StyleSheet.create({
+  root:   { flex: 1, backgroundColor: '#F1F5F9' },
+  scroll: { paddingBottom: 16 },
+
+  summaryRow: {
+    flexDirection: 'row', backgroundColor: '#fff', marginHorizontal: 16, marginTop: 16,
+    borderRadius: 16, padding: 16, alignItems: 'center',
+    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6 }, android: { elevation: 2 } }),
+  },
+  summaryItem:    { flex: 1, alignItems: 'center', gap: 4 },
+  summaryDivider: { width: 1, height: 40, backgroundColor: '#F1F5F9' },
+  summaryValue:   { fontSize: 20, fontWeight: '700', color: '#0F172A' },
+  summaryLabel:   { fontSize: 11, color: '#94A3B8', fontWeight: '500' },
+
+  section:       { marginTop: 20, paddingHorizontal: 16 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  sectionIconWrap:{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  sectionTitle:  { fontSize: 15, fontWeight: '700', color: '#0F172A', flex: 1 },
+  sectionBadge:  { backgroundColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
+  sectionBadgeText: { fontSize: 11, fontWeight: '600', color: '#64748B' },
+  sectionBody:   {},
+
+  appCard: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
+    borderRadius: 14, padding: 12, marginBottom: 8, gap: 10,
+    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4 }, android: { elevation: 1 } }),
+  },
+  cardPressed: { opacity: 0.95 },
+  appInfo:     { flex: 1 },
+  appTitle:    { fontSize: 13, fontWeight: '600', color: '#0F172A' },
+  appCompany:  { fontSize: 11, color: '#64748B', marginTop: 2 },
+  statusDot:   { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  statusText:  { fontSize: 11, fontWeight: '600' },
+  emptyRow:    { fontSize: 13, color: '#94A3B8', textAlign: 'center', paddingVertical: 16 },
 });

@@ -33,7 +33,8 @@ export default function SignInScreen() {
     try {
       await signIn(values.email, values.password);
       setSuccess(true);
-      setTimeout(() => router.replace('/(tabs)'), 800);
+      // Role-based routing is handled by the auth guard in _layout.tsx
+      // after the profile is fetched. No manual redirect needed here.
     } catch (error) {
       setSubmitError(getAuthErrorMessage(error));
     }

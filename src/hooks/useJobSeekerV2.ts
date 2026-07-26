@@ -25,10 +25,12 @@ export function useProfileStrength() {
       const [
         { data: education },
         { data: skills },
+        { data: experience },
         { data: preferences },
       ] = await Promise.all([
         supabase.from('education').select('id').eq('user_id', user.id),
         supabase.from('user_skills').select('id').eq('user_id', user.id),
+        supabase.from('work_experience').select('id').eq('user_id', user.id),
         supabase
           .from('job_preferences')
           .select('is_completed')
@@ -66,7 +68,7 @@ export function useProfileStrength() {
       else if (skillCount > 0) score += 5;
 
       // Work experience (5)
-      // (not fetched in this hook — use profile_strength from DB for accuracy)
+      if ((experience?.length ?? 0) > 0) score += 5;
 
       // CV (5)
       if (p?.cv_url) score += 5;
@@ -249,7 +251,6 @@ export function useProfileCompletion() {
     },
     enabled: !!user,
     staleTime: 30_000,
-    initialData: profile?.profile_completion ?? 0,
   });
 }
 
@@ -372,7 +373,8 @@ export function useUploadAvatar() {
   return useMutation({
     mutationFn: async (params: { uri: string; fileName: string; mimeType: string }) => {
       if (!user) throw new Error('Not authenticated');
-      const filePath = `avatars/${user.id}/${Date.now()}_${params.fileName}`;
+      // Path: {userId}/{timestamp}_{fileName} — bucket is 'avatars'
+      const filePath = `${user.id}/${Date.now()}_${params.fileName}`;
       const response = await fetch(params.uri);
       const blob = await response.blob();
       const { error: uploadError } = await supabase.storage
@@ -406,22 +408,26 @@ export function useUploadCV() {
   return useMutation({
     mutationFn: async (params: { uri: string; fileName: string; mimeType: string }) => {
       if (!user) throw new Error('Not authenticated');
-      const filePath = `cvs/${user.id}/${Date.now()}_${params.fileName}`;
+      // CVs are private — stored under user's folder, accessed via signed URL
+      const filePath = `${user.id}/${Date.now()}_${params.fileName}`;
       const response = await fetch(params.uri);
       const blob = await response.blob();
       const { error: uploadError } = await supabase.storage
         .from('documents')
         .upload(filePath, blob, { contentType: params.mimeType, upsert: true });
       if (uploadError) throw uploadError;
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('documents').getPublicUrl(filePath);
+      // Generate a long-lived signed URL (10 years) for the CV
+      const { data: signedData, error: signError } = await supabase.storage
+        .from('documents')
+        .createSignedUrl(filePath, 60 * 60 * 24 * 365 * 10);
+      if (signError) throw signError;
+      const cvUrl = signedData.signedUrl;
       const { error: updateError } = await supabase
         .from('profiles')
-        .update({ cv_url: publicUrl })
+        .update({ cv_url: cvUrl })
         .eq('id', user.id);
       if (updateError) throw updateError;
-      return publicUrl;
+      return cvUrl;
     },
     onSuccess: () => {
       refreshProfile();

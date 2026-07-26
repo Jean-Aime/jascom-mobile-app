@@ -13,6 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { useAuthStore } from '@/src/store/authStore';
 import { QueryProvider } from '@/src/lib/queryClient';
+import { MobileFrame } from '@/src/components/layout/MobileFrame';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -60,23 +61,39 @@ export default function RootLayout() {
 
     if (!session && !isAuthRoute && !isGuest) {
       router.replace('/welcome');
-    } else if (session && isAuthRoute && currentPath !== '/onboarding') {
-      // Route by role after login / verification
-      if (profile?.role === 'job_seeker') {
-        router.replace('/job-seeker/dashboard');
-      } else {
+    } else if (session && !isGuest) {
+      // Profile not yet loaded — stay put, do not redirect
+      if (!profile) return;
+
+      // Onboarding funnel: email must be verified first
+      if (!profile.email_verified) {
+        // Allow /verify-email and /sign-up to render without redirect loop
+        if (currentPath !== '/verify-email' && currentPath !== '/sign-up') {
+          router.replace('/verify-email');
+        }
+        return;
+      }
+
+      // Phone must be verified second
+      if (!profile.phone_verified) {
+        if (currentPath !== '/verify-phone') router.replace('/verify-phone');
+        return;
+      }
+
+      // Fully verified — always land on main tabs (profile completion is optional/inline)
+      if (isAuthRoute && currentPath !== '/onboarding') {
         router.replace('/(tabs)');
       }
     } else if (isGuest && isAuthRoute) {
       router.replace('/(tabs)');
     }
-  }, [session, isInitialized, fontsLoaded, isGuest, segments, router, profile?.role]);
+  }, [session, isInitialized, fontsLoaded, isGuest, segments, router, profile]);
 
   if (!fontsLoaded && !fontError) return null;
 
   return (
     <QueryProvider>
-      <>
+      <MobileFrame>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)"      options={{ headerShown: false }} />
           <Stack.Screen name="admin"       options={{ headerShown: false }} />
@@ -85,7 +102,7 @@ export default function RootLayout() {
           <Stack.Screen name="+not-found" />
         </Stack>
         <StatusBar style="auto" />
-      </>
+      </MobileFrame>
     </QueryProvider>
   );
 }

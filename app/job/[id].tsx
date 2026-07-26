@@ -46,10 +46,11 @@ export default function JobDetailsScreen() {
 
   // Track job view (once when job loads)
   useEffect(() => {
-    if (job && !isLoading) {
+    if (job?.id && !isLoading) {
       trackView.mutate(job.id);
     }
-  }, [job?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.id, isLoading]);
 
   if (isLoading) {
     return (

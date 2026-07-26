@@ -1,27 +1,36 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, Pressable, Animated } from 'react-native';
+import { View, StyleSheet, Pressable, Animated, ActivityIndicator, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from '@/src/components/ui/Text';
-import { Input } from '@/src/components/ui/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MailCheck, AlertCircle, CheckCircle2, ArrowRight, RefreshCw } from 'lucide-react-native';
+import { MailCheck, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react-native';
 import { useAuthStore } from '@/src/store/authStore';
+import { supabase } from '@/src/lib/supabase';
 import { getAuthErrorMessage } from '@/src/features/auth/errors';
 import {
   rw, rh, rf, hp, gap, btnH, iconSz,
   isSmallPhone, isTablet,
 } from '@/src/utils/responsive';
 
+const OTP_LENGTH = 6;
+
 export default function VerifyEmailScreen() {
   const resendVerification = useAuthStore((s) => s.resendVerification);
-  const isLoading          = useAuthStore((s) => s.isLoading);
+  const refreshProfile     = useAuthStore((s) => s.refreshProfile);
   const profile            = useAuthStore((s) => s.profile);
+  const user               = useAuthStore((s) => s.user);
 
-  const [email, setEmail]             = useState(profile?.email ?? '');
+  // Read email from every possible source — profile may not be loaded yet
+  const email = profile?.email ?? user?.email ?? useAuthStore.getState().user?.email ?? '';
+
+  const [otp, setOtp]                 = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [sent, setSent]               = useState(false);
+  const [verifying, setVerifying]     = useState(false);
+  const [resending, setResending]     = useState(false);
   const [countdown, setCountdown]     = useState(0);
+  const [resent, setResent]           = useState(false);
 
+  const inputRef  = useRef<TextInput>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const fadeAnim  = useRef(new Animated.Value(0)).current;
 
@@ -41,19 +50,65 @@ export default function VerifyEmailScreen() {
     return () => clearTimeout(t);
   }, [countdown]);
 
-  const handleResend = async () => {
-    if (!email || countdown > 0) return;
+  const handleVerify = async () => {
+    if (otp.length !== OTP_LENGTH || verifying) return;
+    setVerifying(true);
     setSubmitError(null);
     try {
-      await resendVerification(email);
-      setSent(true);
-      setCountdown(60);
-    } catch (error) {
-      setSubmitError(getAuthErrorMessage(error));
+      // Always resolve email fresh — store may not have hydrated yet after signup
+      const { data: { session: liveSession } } = await supabase.auth.getSession();
+      const resolvedEmail = liveSession?.user?.email ?? email;
+      console.log('[OTP] verifyOtp — email:', resolvedEmail, 'token:', otp);
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: resolvedEmail,
+        token: otp,
+        type: 'signup',
+      });
+      console.log('[OTP] result — error:', JSON.stringify(error), 'user:', data?.user?.id);
+      if (error) throw error;
+
+      if (data.user) {
+        const { error: updateErr } = await supabase
+          .from('profiles')
+          .update({ email_verified: true })
+          .eq('id', data.user.id);
+        console.log('[OTP] profile update error:', JSON.stringify(updateErr));
+
+        // Poll until store reflects the update before navigating
+        for (let i = 0; i < 8; i++) {
+          await refreshProfile();
+          const verified = useAuthStore.getState().profile?.email_verified;
+          console.log('[OTP] poll', i, '— email_verified:', verified);
+          if (verified) break;
+          await new Promise((r) => setTimeout(r, 300));
+        }
+      }
+
+      console.log('[OTP] navigating to /verify-phone');
+      router.replace('/verify-phone');
+    } catch (err: unknown) {
+      console.log('[OTP] error:', JSON.stringify(err));
+      setSubmitError(getAuthErrorMessage(err));
+      setVerifying(false);
     }
   };
 
-  // Icon sizes scale with device
+  const handleResend = async () => {
+    if (!email || countdown > 0 || resending) return;
+    setResending(true);
+    setSubmitError(null);
+    setOtp('');
+    try {
+      await resendVerification(email);
+      setResent(true);
+      setCountdown(60);
+    } catch (err: unknown) {
+      setSubmitError(getAuthErrorMessage(err));
+    } finally {
+      setResending(false);
+    }
+  };
+
   const outerSz = isSmallPhone ? rw(88)  : isTablet ? rw(120) : rw(110);
   const innerSz = isSmallPhone ? rw(70)  : isTablet ? rw(96)  : rw(88);
   const outerR  = isSmallPhone ? rw(24)  : rw(32);
@@ -63,14 +118,14 @@ export default function VerifyEmailScreen() {
     <SafeAreaView style={s.container} edges={['top', 'bottom']}>
       <Animated.View style={[s.content, { opacity: fadeAnim, paddingHorizontal: hp() }]}>
 
-        {/* ── Animated icon ── */}
+        {/* Icon */}
         <Animated.View style={[s.iconOuter, { width: outerSz, height: outerSz, borderRadius: outerR, marginBottom: rh(20) }, { transform: [{ scale: pulseAnim }] }]}>
           <View style={[s.iconInner, { width: innerSz, height: innerSz, borderRadius: innerR }]}>
             <MailCheck size={iconSz(isSmallPhone ? 36 : 44)} color="#2563EB" strokeWidth={1.5} />
           </View>
         </Animated.View>
 
-        {/* ── Step progress ── */}
+        {/* Step progress */}
         <View style={[s.stepRow, { marginBottom: rh(24) }]}>
           {[
             { label: 'Account', done: true  },
@@ -95,80 +150,94 @@ export default function VerifyEmailScreen() {
           ))}
         </View>
 
-        <Text style={[s.title,    { fontSize: rf(26, 20, 30) }]}>Check your email</Text>
-        <Text style={[s.subtitle, { fontSize: rf(14, 12, 15), marginBottom: rh(24) }]}>
-          We sent a verification link to{'\n'}
+        <Text style={[s.title, { fontSize: rf(26, 20, 30) }]}>Verify your email</Text>
+        <Text style={[s.subtitle, { fontSize: rf(14, 12, 15), marginBottom: rh(28) }]}>
+          We sent a 6-digit code to{'\n'}
           <Text style={s.emailHighlight}>{email || 'your email address'}</Text>
         </Text>
 
-        {/* ── Steps card ── */}
-        <View style={[s.stepsCard, { padding: rw(16), gap: gap(14), marginBottom: rh(16), borderRadius: isTablet ? 20 : 16 }]}>
-          {[
-            'Open your email inbox (check spam too)',
-            'Click the verification link in the email',
-            'Return here and tap "I\'ve Verified"',
-          ].map((text, i) => (
-            <View key={i} style={[s.stepCardRow, { gap: rw(12) }]}>
-              <View style={[s.stepCardNum, { width: rw(28), height: rw(28), borderRadius: rw(14) }]}>
-                <Text style={[s.stepCardNumText, { fontSize: rf(13, 11, 14) }]}>{i + 1}</Text>
-              </View>
-              <Text style={[s.stepCardText, { fontSize: rf(14, 12, 15) }]}>{text}</Text>
+        {/* OTP boxes */}
+        <Pressable
+          style={[s.otpRow, { gap: rw(8), marginBottom: rh(24) }]}
+          onPress={() => inputRef.current?.focus()}
+        >
+          {Array.from({ length: OTP_LENGTH }).map((_, i) => (
+            <View key={i} style={[
+              s.otpBox,
+              { width: rw(44), height: rw(52), borderRadius: rw(10) },
+              otp.length === i && s.otpBoxActive,
+              otp.length > i  && s.otpBoxFilled,
+            ]}>
+              <Text style={[s.otpChar, { fontSize: rf(22, 18, 26) }]}>
+                {otp[i] ?? ''}
+              </Text>
             </View>
           ))}
-        </View>
+        </Pressable>
 
-        {/* ── Alerts ── */}
+        {/* Hidden input */}
+        <TextInput
+          ref={inputRef}
+          value={otp}
+          onChangeText={(v) => {
+            const clean = v.replace(/[^0-9]/g, '').slice(0, OTP_LENGTH);
+            setOtp(clean);
+            setSubmitError(null);
+          }}
+          keyboardType="number-pad"
+          maxLength={OTP_LENGTH}
+          style={s.hiddenInput}
+          autoFocus
+        />
+
+        {/* Alerts */}
         {submitError ? (
           <View style={[s.errorBanner, { marginBottom: rh(12) }]}>
             <AlertCircle size={iconSz(15)} color="#EF4444" strokeWidth={2} />
             <Text style={[s.alertText, { fontSize: rf(13, 12, 14) }]}>{submitError}</Text>
           </View>
         ) : null}
-        {sent ? (
+        {resent ? (
           <View style={[s.successBanner, { marginBottom: rh(12) }]}>
             <CheckCircle2 size={iconSz(15)} color="#22C55E" strokeWidth={2} />
-            <Text style={[s.alertText, { fontSize: rf(13, 12, 14) }]}>Verification email sent! Check your inbox.</Text>
+            <Text style={[s.alertText, { fontSize: rf(13, 12, 14) }]}>New code sent! Check your inbox.</Text>
           </View>
         ) : null}
 
-        {/* ── Resend ── */}
-        <View style={[s.resendSection, { gap: gap(10) }]}>
-          <Text style={[s.resendLabel, { fontSize: rf(13, 12, 14) }]}>Didn't receive it?</Text>
-          {!profile?.email && (
-            <Input
-              placeholder="Enter your email to resend"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={email}
-              onChangeText={setEmail}
-              editable={!isLoading}
-            />
-          )}
-          <Pressable
-            style={[s.resendBtn, { borderRadius: rw(12), paddingVertical: rh(11) }, (!email || countdown > 0 || isLoading) && s.resendBtnDisabled]}
-            onPress={handleResend}
-            disabled={!email || countdown > 0 || isLoading}
-            accessibilityRole="button"
-          >
-            <RefreshCw size={iconSz(15)} color={(!email || countdown > 0) ? '#94A3B8' : '#2563EB'} strokeWidth={2} />
-            <Text style={[s.resendBtnText, { fontSize: rf(14, 12, 15) }, (!email || countdown > 0) && { color: '#94A3B8' }]}>
-              {countdown > 0 ? `Resend in ${countdown}s` : isLoading ? 'Sending…' : 'Resend Email'}
-            </Text>
-          </Pressable>
-        </View>
-      </Animated.View>
-
-      {/* ── Bottom CTA ── */}
-      <View style={[s.bottomBar, { paddingHorizontal: hp(), gap: gap(10) }]}>
+        {/* Resend */}
         <Pressable
-          style={[s.primaryBtn, { borderRadius: isTablet ? 16 : 14, paddingVertical: btnH() * 0.29 }]}
-          onPress={() => router.replace('/verify-phone')}
+          style={[s.resendBtn, { borderRadius: rw(12), paddingVertical: rh(11) }, (countdown > 0 || resending) && s.resendBtnDisabled]}
+          onPress={handleResend}
+          disabled={countdown > 0 || resending}
           accessibilityRole="button"
         >
-          <CheckCircle2 size={iconSz(18)} color="#fff" strokeWidth={2.5} />
-          <Text style={[s.primaryBtnText, { fontSize: rf(15, 13, 16) }]}>I've Verified My Email</Text>
-          <ArrowRight size={iconSz(18)} color="#fff" strokeWidth={2.5} />
+          {resending
+            ? <ActivityIndicator size="small" color="#2563EB" />
+            : <RefreshCw size={iconSz(15)} color={countdown > 0 ? '#94A3B8' : '#2563EB'} strokeWidth={2} />}
+          <Text style={[s.resendBtnText, { fontSize: rf(14, 12, 15) }, countdown > 0 && { color: '#94A3B8' }]}>
+            {countdown > 0 ? `Resend in ${countdown}s` : resending ? 'Sending…' : 'Resend Code'}
+          </Text>
+        </Pressable>
+      </Animated.View>
+
+      {/* Verify button */}
+      <View style={[s.bottomBar, { paddingHorizontal: hp(), gap: gap(10) }]}>
+        <Pressable
+          style={[
+            s.primaryBtn,
+            { borderRadius: isTablet ? 16 : 14, paddingVertical: btnH() * 0.29 },
+            (otp.length !== OTP_LENGTH || verifying) && s.primaryBtnDisabled,
+          ]}
+          onPress={handleVerify}
+          disabled={otp.length !== OTP_LENGTH || verifying}
+          accessibilityRole="button"
+        >
+          {verifying
+            ? <ActivityIndicator color="#fff" size="small" />
+            : <CheckCircle2 size={iconSz(18)} color="#fff" strokeWidth={2.5} />}
+          <Text style={[s.primaryBtnText, { fontSize: rf(15, 13, 16) }]}>
+            {verifying ? 'Verifying…' : 'Verify Email'}
+          </Text>
         </Pressable>
         <Pressable style={s.laterBtn} onPress={() => router.replace('/sign-in')}>
           <Text style={[s.laterBtnText, { fontSize: rf(13, 12, 14) }]}>Verify later</Text>
@@ -204,15 +273,12 @@ const s = StyleSheet.create({
   subtitle:       { color: '#64748B', textAlign: 'center', lineHeight: rh(22) },
   emailHighlight: { fontWeight: '700', color: '#2563EB' },
 
-  stepsCard: {
-    width: '100%', backgroundColor: '#fff',
-    borderWidth: 1, borderColor: '#E2E8F0',
-    shadowColor: '#0F172A', shadowOpacity: 0.04, shadowRadius: 8, elevation: 2,
-  },
-  stepCardRow:     { flexDirection: 'row', alignItems: 'center' },
-  stepCardNum:     { backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' },
-  stepCardNumText: { fontWeight: '700', color: '#2563EB' },
-  stepCardText:    { flex: 1, color: '#334155', fontWeight: '500' },
+  otpRow:       { flexDirection: 'row', justifyContent: 'center' },
+  otpBox:       { backgroundColor: '#fff', borderWidth: 2, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
+  otpBoxActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  otpBoxFilled: { borderColor: '#2563EB' },
+  otpChar:      { fontWeight: '800', color: '#0F172A' },
+  hiddenInput:  { position: 'absolute', opacity: 0, width: 1, height: 1 },
 
   errorBanner: {
     flexDirection: 'row', alignItems: 'center', gap: rw(8),
@@ -226,20 +292,19 @@ const s = StyleSheet.create({
   },
   alertText: { flex: 1, color: '#374151' },
 
-  resendSection:     { width: '100%' },
-  resendLabel:       { fontWeight: '600', color: '#64748B' },
-  resendBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rw(7), backgroundColor: '#EFF6FF', borderWidth: 1.5, borderColor: '#BFDBFE' },
+  resendBtn:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rw(7), backgroundColor: '#EFF6FF', borderWidth: 1.5, borderColor: '#BFDBFE', width: '100%' },
   resendBtnDisabled: { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' },
   resendBtnText:     { fontWeight: '600', color: '#2563EB' },
 
-  bottomBar:      { paddingBottom: rh(12) },
+  bottomBar: { paddingBottom: rh(12) },
   primaryBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rw(8),
     backgroundColor: '#2563EB',
     shadowColor: '#2563EB', shadowOpacity: 0.3, shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 }, elevation: 6,
   },
-  primaryBtnText: { fontWeight: '700', color: '#fff' },
-  laterBtn:       { alignItems: 'center', paddingVertical: rh(10) },
-  laterBtnText:   { color: '#94A3B8', fontWeight: '500' },
+  primaryBtnDisabled: { opacity: 0.5 },
+  primaryBtnText:     { fontWeight: '700', color: '#fff' },
+  laterBtn:           { alignItems: 'center', paddingVertical: rh(10) },
+  laterBtnText:       { color: '#94A3B8', fontWeight: '500' },
 });

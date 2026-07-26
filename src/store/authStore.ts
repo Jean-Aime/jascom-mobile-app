@@ -47,6 +47,11 @@ export const useAuthStore = create<AuthState>((set) => ({
       const { data: { session } } = await supabase.auth.getSession();
       set({ session, user: session?.user ?? null, isInitialized: true });
 
+      // Fetch profile immediately on cold start if session exists
+      if (session?.user) {
+        await fetchProfile(session.user.id, set);
+      }
+
       const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
         (async () => {
           set({ session: newSession, user: newSession?.user ?? null });
@@ -69,10 +74,14 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   signIn: async (email, password) => {
     set({ isLoading: true, error: null });
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       set({ error: error.message, isLoading: false });
       throw error;
+    }
+    // Eagerly fetch profile so role-based routing works immediately
+    if (data.user) {
+      await fetchProfile(data.user.id, set);
     }
     set({ isLoading: false });
   },
@@ -101,13 +110,9 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ error: error.message, isLoading: false });
       throw error;
     }
+    // Store user immediately so verify-email screen has the email
     if (data.user) {
-      await upsertProfile(data.user.id, {
-        email,
-        fullName: `${firstName} ${lastName}`,
-        phone: phone ?? null,
-        role,
-      });
+      set({ user: data.user, session: data.session });
     }
     set({ isLoading: false });
   },
@@ -196,38 +201,4 @@ async function fetchProfile(
   }
 }
 
-async function upsertProfile(
-  userId: string,
-  params: {
-    email: string;
-    fullName: string;
-    phone: string | null;
-    role: UserRole;
-  },
-) {
-  const { error } = await supabase.from('profiles').upsert({
-    id: userId,
-    email: params.email,
-    full_name: params.fullName,
-    phone: params.phone,
-    role: params.role,
-    verification_status: 'unverified',
-    availability: 'available',
-    rating: 0,
-    review_count: 0,
-    completed_jobs: 0,
-  });
 
-  if (error) {
-    // The trigger on auth.users may have already created the row.
-    // Try an update instead.
-    await supabase
-      .from('profiles')
-      .update({
-        full_name: params.fullName,
-        phone: params.phone,
-        role: params.role,
-      })
-      .eq('id', userId);
-  }
-}

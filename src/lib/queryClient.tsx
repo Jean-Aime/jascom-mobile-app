@@ -6,8 +6,19 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 1000 * 60 * 5,
       gcTime: 1000 * 60 * 30,
-      retry: 2,
+      retry: (failureCount, error) => {
+        // Don't retry on auth errors or 4xx
+        const msg = error instanceof Error ? error.message : '';
+        if (msg.includes('JWT') || msg.includes('not authenticated') || msg.includes('401') || msg.includes('403')) {
+          return false;
+        }
+        return failureCount < 2;
+      },
       refetchOnWindowFocus: false,
+      networkMode: 'offlineFirst',
+    },
+    mutations: {
+      networkMode: 'offlineFirst',
     },
   },
 });

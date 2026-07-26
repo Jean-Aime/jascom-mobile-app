@@ -1,293 +1,503 @@
-import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, ScrollView, StyleSheet, Platform, ActivityIndicator, Alert, Modal, Image, TouchableOpacity } from 'react-native';
+import { Pressable } from 'react-native';
+import { Text as RNText } from 'react-native';
 import { router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { Text } from '@/src/components/ui/Text';
-import { Card } from '@/src/components/ui/Card';
-import { Badge } from '@/src/components/ui/Badge';
 import { Avatar } from '@/src/components/ui/Avatar';
-import { Button } from '@/src/components/ui/Button';
 import { Header } from '@/src/components/layout/Header';
 import { useAuthStore } from '@/src/store/authStore';
 import { useMyApplications, useBookmarkedJobs } from '@/src/hooks/useJobSeeker';
+import { useUploadAvatar } from '@/src/hooks/useJobSeekerV2';
 import { useMyCompany, useEmployerDashboard } from '@/src/hooks/useEmployer';
-import { useProfessionalDashboard, useCustomerDashboard, useBookmarkedProviders, useBookmarkedServices } from '@/src/hooks/useServices';
+import { useProfessionalDashboard, useCustomerDashboard } from '@/src/hooks/useServices';
 import {
   Briefcase, Award, Settings, ChevronRight, ShieldCheck,
   FileText, Heart, LogOut, Calendar, Bell, Activity,
   UserPlus, Building2, LayoutDashboard, Users, Star,
-  Wrench, ShieldAlert, User,
+  Wrench, ShieldAlert, User, Camera, Image as ImageIcon, X, Upload, Trash2,
 } from 'lucide-react-native';
 import { GuestWall } from '@/src/components/feedback/GuestWall';
 import { GuestBanner } from '@/src/components/feedback/GuestBanner';
 
 export default function ProfileScreen() {
-  const user = useAuthStore((s) => s.user);
+  const user    = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const signOut = useAuthStore((s) => s.signOut);
   const isGuest = useAuthStore((s) => s.isGuest);
-  const exitGuest = useAuthStore((s) => s.exitGuest);
-  const { data: applications } = useMyApplications();
-  const { data: savedJobs } = useBookmarkedJobs();
-  const { data: company } = useMyCompany();
-  const { data: dashboardStats } = useEmployerDashboard();
 
-  const isEmployer = profile?.role === 'employer';
+  const [avatarModal, setAvatarModal] = useState(false);
+  const [previewModal, setPreviewModal] = useState(false);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const uploadAvatar = useUploadAvatar();
+
+  const { data: applications }      = useMyApplications();
+  const { data: savedJobs }         = useBookmarkedJobs();
+  const { data: company }           = useMyCompany();
+  const { data: dashboardStats }    = useEmployerDashboard();
+  const { data: proDashboard }      = useProfessionalDashboard();
+  const { data: customerDashboard } = useCustomerDashboard();
+
+  const isEmployer     = profile?.role === 'employer';
   const isProfessional = profile?.role === 'professional';
-  const isCustomer = profile?.role === 'customer';
+  const isCustomer     = profile?.role === 'customer';
+
   const appliedCount = applications?.length ?? 0;
-  const savedCount = savedJobs?.length ?? 0;
-  const completion = isEmployer ? (company?.profile_completion ?? 0) : (profile?.profile_completion ?? 0);
+  const savedCount   = savedJobs?.length ?? 0;
+  const completion   = isEmployer ? (company?.profile_completion ?? 0) : (profile?.profile_completion ?? 0);
+  const displayName  = profile?.full_name || profile?.first_name || user?.email?.split('@')[0] || 'Guest User';
+  const roleLabel    = profile?.role ? profile.role.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'User';
+  const profileSetupRoute = isEmployer ? '/company-setup' : isProfessional ? '/professional-setup' : '/job-seeker/profile-wizard';
 
-  const { data: proDashboardStats } = useProfessionalDashboard();
-  const { data: customerDashboardStats } = useCustomerDashboard();
-  const { data: favProviders } = useBookmarkedProviders();
-  const { data: favServices } = useBookmarkedServices();
+  const stats: { label: string; value: number }[] = isEmployer
+    ? [
+        { label: 'Active Jobs',  value: dashboardStats?.activeJobs ?? 0 },
+        { label: 'Applicants',   value: dashboardStats?.totalApplicants ?? 0 },
+        { label: 'Hires',        value: dashboardStats?.hiresMade ?? 0 },
+      ]
+    : isProfessional
+    ? [
+        { label: 'Bookings',  value: proDashboard?.activeBookings ?? 0 },
+        { label: 'Services',  value: proDashboard?.activeServices ?? 0 },
+        { label: 'Completed', value: proDashboard?.completedJobs ?? 0 },
+      ]
+    : isCustomer
+    ? [
+        { label: 'Active',    value: customerDashboard?.activeBookings ?? 0 },
+        { label: 'Completed', value: customerDashboard?.completedBookings ?? 0 },
+        { label: 'Favorites', value: customerDashboard?.favoriteProviders ?? 0 },
+      ]
+    : [
+        { label: 'Applied',  value: appliedCount },
+        { label: 'Saved',    value: savedCount },
+        { label: 'Reviews',  value: profile?.review_count ?? 0 },
+      ];
 
-  const jobSeekerMenu = [
-    { icon: Briefcase, label: 'My Applications', color: '#2563EB', route: '/applications' as const },
-    { icon: Heart, label: 'Saved Jobs', color: '#F59E0B', route: '/bookmarks' as const },
-    { icon: Activity, label: 'Activity', color: '#14B8A6', route: '/activity' as const },
-    { icon: Calendar, label: 'My Bookings', color: '#14B8A6', route: '/bookings' as const },
-    { icon: FileText, label: 'Documents', color: '#22C55E', route: '/profile-setup' as const },
-    { icon: Award, label: 'Certificates', color: '#2563EB', route: '/profile-setup' as const },
-    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/job-seeker/apply-check' as const },
-    { icon: Bell, label: 'Notifications', color: '#EF4444', route: '/notifications' as const },
-    { icon: Settings, label: 'Settings', color: '#64748B', route: '/settings' as const },
+  type MenuItem = { icon: React.ElementType; label: string; color: string; bg: string; route: string };
+
+  const jobSeekerMenu: MenuItem[] = [
+    { icon: Briefcase,   label: 'My Applications', color: '#2563EB', bg: '#EFF6FF', route: '/applications' },
+    { icon: Heart,       label: 'Saved Jobs',       color: '#F59E0B', bg: '#FFFBEB', route: '/bookmarks' },
+    { icon: Activity,    label: 'Activity',          color: '#14B8A6', bg: '#F0FDFA', route: '/activity' },
+    { icon: Calendar,    label: 'My Bookings',       color: '#8B5CF6', bg: '#F5F3FF', route: '/bookings' },
+    { icon: FileText,    label: 'Documents',         color: '#22C55E', bg: '#F0FDF4', route: '/documents' },
+    { icon: Award,       label: 'Certificates',      color: '#F59E0B', bg: '#FFFBEB', route: '/certificates' },
+    { icon: ShieldCheck, label: 'Verification',      color: '#14B8A6', bg: '#F0FDFA', route: '/job-seeker/apply-check' },
+    { icon: Bell,        label: 'Notifications',     color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
+    { icon: Settings,    label: 'Settings',          color: '#64748B', bg: '#F8FAFC', route: '/settings' },
   ];
 
-  const employerMenu = [
-    { icon: LayoutDashboard, label: 'Dashboard', color: '#2563EB', route: '/employer/dashboard' as const },
-    { icon: Briefcase, label: 'My Jobs', color: '#14B8A6', route: '/employer/jobs' as const },
-    { icon: Users, label: 'Applicants', color: '#F59E0B', route: '/employer/applicants' as const },
-    { icon: Star, label: 'Saved Candidates', color: '#22C55E', route: '/employer/candidates' as const },
-    { icon: Building2, label: 'Company Profile', color: '#2563EB', route: '/company-setup' as const },
-    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/company-verification' as const },
-    { icon: Bell, label: 'Notifications', color: '#EF4444', route: '/notifications' as const },
-    { icon: Settings, label: 'Settings', color: '#64748B', route: '/settings' as const },
+  const employerMenu: MenuItem[] = [
+    { icon: LayoutDashboard, label: 'Dashboard',       color: '#2563EB', bg: '#EFF6FF', route: '/employer/dashboard' },
+    { icon: Briefcase,       label: 'My Jobs',          color: '#14B8A6', bg: '#F0FDFA', route: '/employer/jobs' },
+    { icon: Users,           label: 'Applicants',       color: '#F59E0B', bg: '#FFFBEB', route: '/employer/applicants' },
+    { icon: Star,            label: 'Saved Candidates', color: '#22C55E', bg: '#F0FDF4', route: '/employer/candidates' },
+    { icon: Building2,       label: 'Company Profile',  color: '#2563EB', bg: '#EFF6FF', route: '/company-setup' },
+    { icon: ShieldCheck,     label: 'Verification',     color: '#14B8A6', bg: '#F0FDFA', route: '/company-verification' },
+    { icon: Bell,            label: 'Notifications',    color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
+    { icon: Settings,        label: 'Settings',         color: '#64748B', bg: '#F8FAFC', route: '/settings' },
   ];
 
-  const professionalMenu = [
-    { icon: LayoutDashboard, label: 'Dashboard', color: '#2563EB', route: '/professional/dashboard' as const },
-    { icon: Wrench, label: 'My Services', color: '#14B8A6', route: '/professional/services' as const },
-    { icon: Calendar, label: 'Bookings', color: '#F59E0B', route: '/bookings' as const },
-    { icon: UserPlus, label: 'Professional Profile', color: '#22C55E', route: '/professional-setup' as const },
-    { icon: ShieldCheck, label: 'Verification', color: '#14B8A6', route: '/professional-setup' as const },
-    { icon: Bell, label: 'Notifications', color: '#EF4444', route: '/notifications' as const },
-    { icon: Settings, label: 'Settings', color: '#64748B', route: '/settings' as const },
+  const professionalMenu: MenuItem[] = [
+    { icon: LayoutDashboard, label: 'Dashboard',           color: '#2563EB', bg: '#EFF6FF', route: '/professional/dashboard' },
+    { icon: Wrench,          label: 'My Services',          color: '#14B8A6', bg: '#F0FDFA', route: '/professional/services' },
+    { icon: Calendar,        label: 'Bookings',             color: '#8B5CF6', bg: '#F5F3FF', route: '/bookings' },
+    { icon: UserPlus,        label: 'Professional Profile', color: '#22C55E', bg: '#F0FDF4', route: '/professional-setup' },
+    { icon: ShieldCheck,     label: 'Verification',         color: '#14B8A6', bg: '#F0FDFA', route: '/professional-setup' },
+    { icon: Bell,            label: 'Notifications',        color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
+    { icon: Settings,        label: 'Settings',             color: '#64748B', bg: '#F8FAFC', route: '/settings' },
   ];
 
-  const customerMenu = [
-    { icon: Calendar, label: 'My Bookings', color: '#2563EB', route: '/bookings' as const },
-    { icon: Heart, label: 'Saved Services', color: '#F59E0B', route: '/bookmarks' as const },
-    { icon: Star, label: 'Favorite Providers', color: '#14B8A6', route: '/bookmarks' as const },
-    { icon: UserPlus, label: 'My Profile', color: '#22C55E', route: '/profile-setup' as const },
-    { icon: Bell, label: 'Notifications', color: '#EF4444', route: '/notifications' as const },
-    { icon: Settings, label: 'Settings', color: '#64748B', route: '/settings' as const },
+  const customerMenu: MenuItem[] = [
+    { icon: Calendar,    label: 'My Bookings',        color: '#2563EB', bg: '#EFF6FF', route: '/bookings' },
+    { icon: Heart,       label: 'Saved Services',     color: '#F59E0B', bg: '#FFFBEB', route: '/bookmarks' },
+    { icon: Star,        label: 'Favorite Providers', color: '#14B8A6', bg: '#F0FDFA', route: '/bookmarks' },
+    { icon: UserPlus,    label: 'My Profile',         color: '#22C55E', bg: '#F0FDF4', route: '/profile-setup' },
+    { icon: Bell,        label: 'Notifications',      color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
+    { icon: Settings,    label: 'Settings',           color: '#64748B', bg: '#F8FAFC', route: '/settings' },
   ];
 
   const menuItems = isEmployer ? employerMenu : isProfessional ? professionalMenu : isCustomer ? customerMenu : jobSeekerMenu;
-  const profileSetupRoute = isEmployer ? '/company-setup' : isProfessional ? '/professional-setup' : '/profile-setup';
 
-  const displayName = profile?.full_name || profile?.first_name || user?.email?.split('@')[0] || 'Guest User';
+  const pickImage = async (source: 'camera' | 'gallery') => {
+    setAvatarModal(false);
+    try {
+      let result: ImagePicker.ImagePickerResult;
+      if (source === 'camera') {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') { Alert.alert('Permission needed', 'Camera access is required.'); return; }
+        result = await ImagePicker.launchCameraAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, aspect: [1, 1], quality: 0.85 });
+      } else {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') { Alert.alert('Permission needed', 'Photo library access is required.'); return; }
+        result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, aspect: [1, 1], quality: 0.85 });
+      }
+      if (!result.canceled && result.assets[0]) {
+        setPreviewUri(result.assets[0].uri);
+        setPreviewModal(true);
+      }
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'Could not open picker.');
+    }
+  };
+
+  const confirmUpload = async () => {
+    if (!previewUri) return;
+    setPreviewModal(false);
+    try {
+      const ext = previewUri.split('.').pop()?.toLowerCase() ?? 'jpg';
+      const fileName = `avatar_${Date.now()}.${ext}`;
+      await uploadAvatar.mutateAsync({ uri: previewUri, fileName, mimeType: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) });
+      setPreviewUri(null);
+    } catch (e) {
+      Alert.alert('Upload failed', e instanceof Error ? e.message : 'Could not upload photo.');
+    }
+  };
 
   if (isGuest) {
     return (
-      <View className="flex-1 bg-neutral-50">
+      <View style={s.root}>
         <Header title="Profile" subtitle="Manage your account" showActions={false} />
         <GuestBanner />
         <GuestWall
           icon={User}
           title="Your profile awaits"
-          description="Sign in to manage your profile, track applications, save jobs, and connect with employers and professionals."
+          description="Sign in to manage your profile, track applications, save jobs, and connect with employers."
           signInLabel="Sign In to Continue"
-          features={[
-            'Track all your job applications',
-            'Save jobs and services for later',
-            'Build a verified professional profile',
-            'Access your personal dashboard',
-            'Manage bookings and notifications',
-          ]}
+          features={['Track all your job applications', 'Save jobs and services', 'Build a verified profile', 'Access your dashboard']}
         />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-neutral-50">
+    <View style={s.root}>
       <Header title="Profile" subtitle="Manage your account" showActions />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-        {/* Profile header card */}
-        <View className="px-5 mb-5">
-          <Card>
-            <View className="items-center mb-4">
-              <Avatar name={displayName} uri={profile?.avatar_url} size={80} />
-              <Text variant="h3" weight="bold" className="text-neutral-900 mt-3">{displayName}</Text>
-              {profile?.professional_title ? (
-                <Text variant="caption" className="text-neutral-500 mt-1">{profile.professional_title}</Text>
-              ) : null}
-              <Text variant="caption" className="text-neutral-400 mt-0.5">{user?.email ?? 'Not signed in'}</Text>
-              <View className="mt-2">
-                <Badge variant="primary">{profile?.role ? profile.role.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'User'}</Badge>
-              </View>
-            </View>
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
 
-            {/* Stats row */}
-            <View className="flex-row justify-around border-t border-neutral-100 pt-4">
-              {isEmployer ? (
-                <>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{dashboardStats?.activeJobs ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Active Jobs</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{dashboardStats?.totalApplicants ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Applicants</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{dashboardStats?.hiresMade ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Hires</Text>
-                  </View>
-                </>
-              ) : isProfessional ? (
-                <>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{proDashboardStats?.activeBookings ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Bookings</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{proDashboardStats?.activeServices ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Services</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{proDashboardStats?.completedJobs ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Completed</Text>
-                  </View>
-                </>
-              ) : isCustomer ? (
-                <>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{customerDashboardStats?.activeBookings ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Active</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{customerDashboardStats?.completedBookings ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Completed</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{customerDashboardStats?.favoriteProviders ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Favorites</Text>
-                  </View>
-                </>
-              ) : (
-                <>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{appliedCount}</Text>
-                    <Text variant="caption" className="text-neutral-500">Applied</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{savedCount}</Text>
-                    <Text variant="caption" className="text-neutral-500">Saved</Text>
-                  </View>
-                  <View className="items-center">
-                    <Text variant="h4" weight="bold" className="text-neutral-900">{profile?.review_count ?? 0}</Text>
-                    <Text variant="caption" className="text-neutral-500">Reviews</Text>
-                  </View>
-                </>
-              )}
-            </View>
-          </Card>
-        </View>
+        {/* ── Hero card ── */}
+        <View style={s.heroCard}>
+          {/* Teal band */}
+          <View style={s.heroBand} />
 
-        {/* Profile completion */}
-        <View className="px-5 mb-5">
-          <Pressable onPress={() => router.push(profileSetupRoute)}>
-            <Card className="bg-secondary-50 border border-secondary-200">
-              <View className="flex-row items-center justify-between mb-2">
-                <Text variant="label" weight="medium" className="text-secondary-900">{isEmployer ? 'Company Completion' : 'Profile Completion'}</Text>
-                <Text variant="label" weight="bold" className="text-secondary-700">{completion}%</Text>
+          {/* Avatar overlapping band — uses negative marginTop to pull up */}
+          <View style={s.avatarRow}>
+            <TouchableOpacity onPress={() => setAvatarModal(true)} style={s.avatarWrap} activeOpacity={0.85}>
+              <Avatar name={displayName} uri={profile?.avatar_url} size={88} />
+              <View style={s.cameraBtn}>
+                {uploadAvatar.isPending
+                  ? <ActivityIndicator size={12} color="#fff" />
+                  : <Camera size={14} color="#fff" strokeWidth={2.5} />}
               </View>
-              <View className="h-2 bg-secondary-200 rounded-full overflow-hidden">
-                <View className="h-full bg-secondary-500 rounded-full" style={{ width: `${completion}%` }} />
-              </View>
-              <View className="flex-row items-center justify-between mt-2">
-                <Text variant="caption" className="text-secondary-700 flex-1">
-                  {completion < 100 ? (isEmployer ? 'Complete your company profile to attract more candidates' : 'Complete your profile to improve visibility') : (isEmployer ? 'Your company profile is complete!' : 'Your profile is complete!')}
-                </Text>
-                {completion < 100 ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text variant="label" className="text-secondary-700 mr-1">Edit</Text>
-                    <ChevronRight size={14} color="#0F766E" strokeWidth={2} />
-                  </View>
-                ) : null}
-              </View>
-            </Card>
-          </Pressable>
-        </View>
-
-        {/* Complete profile CTA */}
-        {completion < 50 ? (
-          <View className="px-5 mb-5">
-            <Button variant="primary" onPress={() => router.push(profileSetupRoute)}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <UserPlus size={18} color="#fff" strokeWidth={2} />
-                <Text variant="label" weight="medium" className="text-white ml-2">{isEmployer ? 'Complete Company Profile' : 'Complete Your Profile'}</Text>
-              </View>
-            </Button>
+            </TouchableOpacity>
           </View>
-        ) : null}
 
-        {/* Menu items */}
-        <View className="px-5 mb-5">
-          <Card padded={false}>
-            {menuItems.map((item, index) => (
-              <Pressable
-                key={item.label}
-                onPress={() => router.push(item.route)}
-                className={[
-                  'flex-row items-center px-5 py-4',
-                  index < menuItems.length - 1 ? 'border-b border-neutral-100' : '',
-                ].join(' ')}
-              >
-                <View className="w-9 h-9 rounded-lg items-center justify-center mr-3" style={{ backgroundColor: item.color + '15' }}>
-                  <item.icon size={18} color={item.color} strokeWidth={2} />
-                </View>
-                <Text variant="body" weight="medium" className="text-neutral-900 flex-1">{item.label}</Text>
-                <ChevronRight size={18} color="#CBD5E1" strokeWidth={2} />
-              </Pressable>
+          <View style={s.heroBody}>
+            <RNText style={s.heroName}>{displayName}</RNText>
+            {profile?.professional_title ? <RNText style={s.heroTitle}>{profile.professional_title}</RNText> : null}
+            <RNText style={s.heroEmail}>{user?.email ?? ''}</RNText>
+            <View style={s.roleBadge}><RNText style={s.roleBadgeText}>{roleLabel}</RNText></View>
+          </View>
+
+          <View style={s.statsRow}>
+            {stats.map((st, i) => (
+              <View key={st.label} style={[s.statItem, i < stats.length - 1 && s.statDivider]}>
+                <RNText style={s.statValue}>{st.value}</RNText>
+                <RNText style={s.statLabel}>{st.label}</RNText>
+              </View>
             ))}
-          </Card>
+          </View>
         </View>
 
-        {/* Admin access */}
-        {profile?.admin_role ? (
-          <View className="px-5 mb-5">
-            <Pressable onPress={() => router.push('/admin')}>
-              <Card padded={false} className="overflow-hidden">
-                <View className="flex-row items-center px-5 py-4" style={{ backgroundColor: '#2563EB' }}>
-                  <View className="w-10 h-10 rounded-xl items-center justify-center mr-3" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
-                    <ShieldAlert size={20} color="#fff" strokeWidth={2} />
-                  </View>
-                  <View className="flex-1">
-                    <Text variant="label" weight="bold" className="text-white">Admin Dashboard</Text>
-                    <Text variant="caption" className="text-blue-100">Manage platform · {profile.admin_role.replace('_', ' ')}</Text>
-                  </View>
-                  <ChevronRight size={20} color="#fff" strokeWidth={2} />
-                </View>
-              </Card>
-            </Pressable>
+        {/* ── Profile completion ── */}
+        <TouchableOpacity
+          onPress={() => router.push(profileSetupRoute as never)}
+          activeOpacity={0.95}
+          style={s.completionCard}
+        >
+          <View style={s.completionInner}>
+            <View style={s.completionLeft}>
+              <RNText style={s.completionTitle}>{isEmployer ? 'Company Completion' : 'Profile Completion'}</RNText>
+              <RNText style={s.completionSub}>
+                {completion < 100 ? 'Complete your profile to improve visibility' : 'Your profile is complete!'}
+              </RNText>
+            </View>
+            <View style={s.completionPct}><RNText style={s.completionPctText}>{completion}%</RNText></View>
           </View>
+          <View style={s.progressTrack}>
+            <View style={[s.progressFill, { width: `${completion}%` as `${number}%` }]} />
+          </View>
+          {completion < 100 ? (
+            <View style={s.completionCta}>
+              <RNText style={s.completionCtaText}>Complete Your Profile</RNText>
+              <ChevronRight size={16} color="#0F766E" strokeWidth={2.5} />
+            </View>
+          ) : null}
+        </TouchableOpacity>
+
+        {/* ── Menu ── */}
+        <View style={s.menuCard}>
+          {menuItems.map((item, index) => (
+            <TouchableOpacity
+              key={item.label}
+              activeOpacity={0.7}
+              onPress={() => router.push(item.route as never)}
+              style={[s.menuRow, index < menuItems.length - 1 && s.menuRowBorder]}
+            >
+              <View style={[s.menuIcon, { backgroundColor: item.bg }]}>
+                <item.icon size={19} color={item.color} strokeWidth={2} />
+              </View>
+              <RNText style={s.menuLabel} numberOfLines={1}>{item.label}</RNText>
+              <ChevronRight size={17} color="#CBD5E1" strokeWidth={2} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* ── Admin ── */}
+        {profile?.admin_role ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push('/admin' as never)}
+            style={s.adminCard}
+          >
+            <View style={s.adminIcon}><ShieldAlert size={22} color="#fff" strokeWidth={2} /></View>
+            <View style={s.adminText}>
+              <RNText style={s.adminTitle}>Admin Dashboard</RNText>
+              <RNText style={s.adminSub}>Manage platform · {profile.admin_role.replace('_', ' ')}</RNText>
+            </View>
+            <ChevronRight size={20} color="#fff" strokeWidth={2} />
+          </TouchableOpacity>
         ) : null}
 
-        {/* Sign out */}
-        <View className="px-5">
-          <Button variant="outline" onPress={signOut} className="border-danger-200">
-            <View className="flex-row items-center">
-              <LogOut size={18} color="#EF4444" strokeWidth={2} />
-              <Text variant="label" weight="medium" className="text-danger-500 ml-2">Sign Out</Text>
-            </View>
-          </Button>
-        </View>
+        {/* ── Sign out ── */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => Alert.alert('Sign Out', 'Are you sure?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign Out', style: 'destructive', onPress: signOut }])}
+          style={s.signOutBtn}
+        >
+          <LogOut size={18} color="#EF4444" strokeWidth={2} />
+          <RNText style={s.signOutText}>Sign Out</RNText>
+        </TouchableOpacity>
+
+        <View style={{ height: 32 }} />
       </ScrollView>
+
+      {/* ── Avatar source picker modal ── */}
+      <Modal visible={avatarModal} transparent animationType="slide" onRequestClose={() => setAvatarModal(false)}>
+        <Pressable style={s.modalOverlay} onPress={() => setAvatarModal(false)}>
+          <View style={s.modalSheet}>
+            <View style={s.modalHandle} />
+            <RNText style={s.modalTitle}>Update Profile Photo</RNText>
+            <RNText style={s.modalSub}>Choose how you'd like to update your photo</RNText>
+
+            <TouchableOpacity style={s.modalOption} onPress={() => pickImage('camera')}>
+              <View style={[s.modalOptionIcon, { backgroundColor: '#EFF6FF' }]}>
+                <Camera size={24} color="#2563EB" strokeWidth={2} />
+              </View>
+              <View style={s.modalOptionText}>
+                <RNText style={s.modalOptionTitle}>Take Photo</RNText>
+                <RNText style={s.modalOptionSub}>Use your camera</RNText>
+              </View>
+              <ChevronRight size={18} color="#CBD5E1" strokeWidth={2} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={s.modalOption} onPress={() => pickImage('gallery')}>
+              <View style={[s.modalOptionIcon, { backgroundColor: '#F0FDF4' }]}>
+                <ImageIcon size={24} color="#22C55E" strokeWidth={2} />
+              </View>
+              <View style={s.modalOptionText}>
+                <RNText style={s.modalOptionTitle}>Choose from Gallery</RNText>
+                <RNText style={s.modalOptionSub}>Pick from your photos</RNText>
+              </View>
+              <ChevronRight size={18} color="#CBD5E1" strokeWidth={2} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={s.modalCancel} onPress={() => setAvatarModal(false)}>
+              <X size={18} color="#64748B" strokeWidth={2} />
+              <RNText style={s.modalCancelText}>Cancel</RNText>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* ── Image preview / confirm modal ── */}
+      <Modal visible={previewModal} transparent animationType="fade" onRequestClose={() => { setPreviewModal(false); setPreviewUri(null); }}>
+        <View style={s.previewOverlay}>
+          <View style={s.previewCard}>
+            <RNText style={s.previewTitle}>Preview Photo</RNText>
+            <RNText style={s.previewSub}>This is how your profile photo will look</RNText>
+
+            {/* Large circular preview */}
+            <View style={s.previewImageWrap}>
+              {previewUri ? (
+                <Image source={{ uri: previewUri }} style={s.previewImage} />
+              ) : null}
+              <View style={s.previewRing} />
+            </View>
+
+            {/* Side-by-side: current vs new */}
+            <View style={s.previewCompare}>
+              <View style={s.previewCompareItem}>
+                <Avatar name={displayName} uri={profile?.avatar_url} size={52} />
+                <RNText style={s.previewCompareLabel}>Current</RNText>
+              </View>
+              <View style={s.previewArrow}>
+                <ChevronRight size={20} color="#CBD5E1" strokeWidth={2} />
+              </View>
+              <View style={s.previewCompareItem}>
+                {previewUri ? <Image source={{ uri: previewUri }} style={s.previewCompareImg} /> : null}
+                <RNText style={[s.previewCompareLabel, { color: TEAL, fontWeight: '700' }]}>New</RNText>
+              </View>
+            </View>
+
+            {/* Actions */}
+            <View style={s.previewActions}>
+              <TouchableOpacity
+                style={s.previewRetake}
+                onPress={() => { setPreviewModal(false); setPreviewUri(null); setTimeout(() => setAvatarModal(true), 300); }}
+              >
+                <Trash2 size={16} color="#64748B" strokeWidth={2} />
+                <RNText style={s.previewRetakeText}>Retake</RNText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[s.previewConfirm, uploadAvatar.isPending && { opacity: 0.7 }]}
+                onPress={confirmUpload}
+                disabled={uploadAvatar.isPending}
+              >
+                {uploadAvatar.isPending
+                  ? <ActivityIndicator size={16} color="#fff" />
+                  : <Upload size={16} color="#fff" strokeWidth={2.5} />}
+                <RNText style={s.previewConfirmText}>
+                  {uploadAvatar.isPending ? 'Uploading…' : 'Use This Photo'}
+                </RNText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
+
+const TEAL = '#0F766E';
+const TEAL_LIGHT = '#CCFBF1';
+
+const s = StyleSheet.create({
+  root:   { flex: 1, backgroundColor: '#F1F5F9' },
+  scroll: { paddingBottom: 16 },
+
+  // Hero
+  heroCard: {
+    backgroundColor: '#fff',
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 20,
+    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 12 }, android: { elevation: 4 } }),
+  },
+  heroBand: { height: 80, backgroundColor: TEAL, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  avatarRow: { alignItems: 'center', marginTop: -44 },
+  avatarWrap: {
+    width: 94, height: 94,
+    borderRadius: 47,
+    borderWidth: 3, borderColor: '#fff',
+    backgroundColor: '#fff',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  cameraBtn: {
+    position: 'absolute', bottom: 2, right: 2,
+    width: 28, height: 28, borderRadius: 14,
+    backgroundColor: TEAL, borderWidth: 2.5, borderColor: '#fff',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  heroBody:      { alignItems: 'center', paddingTop: 10, paddingHorizontal: 20, paddingBottom: 16 },
+  heroName:      { fontSize: 20, fontWeight: '700', color: '#0F172A', letterSpacing: 0.2 },
+  heroTitle:     { fontSize: 13, color: '#64748B', marginTop: 2 },
+  heroEmail:     { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  roleBadge:     { marginTop: 8, backgroundColor: TEAL_LIGHT, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
+  roleBadgeText: { fontSize: 12, fontWeight: '600', color: TEAL },
+  statsRow:      { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingVertical: 14, paddingHorizontal: 8 },
+  statItem:      { flex: 1, alignItems: 'center' },
+  statDivider:   { borderRightWidth: 1, borderRightColor: '#E2E8F0' },
+  statValue:     { fontSize: 20, fontWeight: '700', color: '#0F172A' },
+  statLabel:     { fontSize: 11, color: '#94A3B8', marginTop: 2, fontWeight: '500' },
+
+  // Completion
+  completionCard: {
+    backgroundColor: '#fff', marginHorizontal: 16, marginTop: 12,
+    borderRadius: 16, padding: 16,
+    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }, android: { elevation: 2 } }),
+  },
+  completionLeft:    { flex: 1 },
+  completionTitle:   { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  completionSub:     { fontSize: 12, color: '#64748B', marginTop: 2, lineHeight: 17 },
+  completionPct:     { backgroundColor: TEAL_LIGHT, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 12 },
+  completionPctText: { fontSize: 15, fontWeight: '800', color: TEAL },
+  progressTrack:     { height: 7, backgroundColor: '#E2E8F0', borderRadius: 10, overflow: 'hidden' },
+  progressFill:      { height: '100%', backgroundColor: TEAL, borderRadius: 10 },
+  completionInner:   { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10 },
+  completionCta:     { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  completionCtaText: { fontSize: 13, fontWeight: '600', color: TEAL, flex: 1 },
+
+  // Menu
+  menuCard: {
+    backgroundColor: '#fff', marginHorizontal: 16, marginTop: 12,
+    borderRadius: 16, overflow: 'hidden',
+    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }, android: { elevation: 2 } }),
+  },
+  menuRow:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#fff' },
+  menuRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  menuIcon:      { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginRight: 13 },
+  menuLabel:     { flex: 1, fontSize: 14, fontWeight: '500', color: '#1E293B', fontFamily: 'Inter-Medium' },
+
+  // Admin
+  adminCard: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#2563EB', marginHorizontal: 16, marginTop: 12,
+    borderRadius: 16, padding: 16,
+    ...Platform.select({ ios: { shadowColor: '#2563EB', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10 }, android: { elevation: 6 } }),
+  },
+  adminIcon:  { width: 44, height: 44, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  adminText:  { flex: 1 },
+  adminTitle: { fontSize: 15, fontWeight: '700', color: '#fff', fontFamily: 'Inter-Bold' },
+  adminSub:   { fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2, fontFamily: 'Inter-Regular' },
+
+  // Sign out
+  signOutBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginHorizontal: 16, marginTop: 12, paddingVertical: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#FECACA', backgroundColor: '#FFF5F5', gap: 8 },
+  signOutText: { fontSize: 14, fontWeight: '600', color: '#EF4444', fontFamily: 'Inter-SemiBold' },
+
+  // Avatar source picker modal
+  modalOverlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalSheet:        { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36, paddingTop: 12 },
+  modalHandle:       { width: 40, height: 4, backgroundColor: '#E2E8F0', borderRadius: 2, alignSelf: 'center', marginBottom: 20 },
+  modalTitle:        { fontSize: 18, fontWeight: '700', color: '#0F172A', textAlign: 'center' },
+  modalSub:          { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 4, marginBottom: 24 },
+  modalOption:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  modalOptionIcon:   { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  modalOptionText:   { flex: 1 },
+  modalOptionTitle:  { fontSize: 15, fontWeight: '600', color: '#0F172A' },
+  modalOptionSub:    { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  modalCancel:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 20, gap: 8 },
+  modalCancelText:   { fontSize: 15, fontWeight: '600', color: '#64748B' },
+
+  // Image preview modal
+  previewOverlay:     { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  previewCard:        { backgroundColor: '#fff', borderRadius: 28, padding: 24, width: '100%', alignItems: 'center', ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 24 }, android: { elevation: 12 } }) },
+  previewTitle:       { fontSize: 20, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
+  previewSub:         { fontSize: 13, color: '#64748B', marginBottom: 24, textAlign: 'center' },
+  previewImageWrap:   { width: 140, height: 140, borderRadius: 70, overflow: 'hidden', marginBottom: 20, position: 'relative', borderWidth: 4, borderColor: TEAL },
+  previewImage:       { width: '100%', height: '100%' },
+  previewRing:        { position: 'absolute', inset: 0, borderRadius: 70, borderWidth: 3, borderColor: 'rgba(255,255,255,0.4)' },
+  previewCompare:     { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28, backgroundColor: '#F8FAFC', borderRadius: 16, padding: 16, width: '100%', justifyContent: 'center' },
+  previewCompareItem: { alignItems: 'center', gap: 6 },
+  previewCompareImg:  { width: 52, height: 52, borderRadius: 26 },
+  previewCompareLabel:{ fontSize: 11, fontWeight: '600', color: '#94A3B8' },
+  previewArrow:       { opacity: 0.4 },
+  previewActions:     { flexDirection: 'row', gap: 12, width: '100%' },
+  previewRetake:      { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
+  previewRetakeText:  { fontSize: 14, fontWeight: '600', color: '#64748B' },
+  previewConfirm:     { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: TEAL },
+  previewConfirmText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+});
