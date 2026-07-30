@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/src/lib/supabase';
 import { useAuthStore } from '@/src/store/authStore';
+import { sendPushNotification } from '@/src/hooks/useSendPushNotification';
 import type {
   Service, ServiceWithProvider, Booking, BookingWithRelations,
   Review, ReviewWithAuthor, Profile, AvailabilitySlot,
@@ -224,22 +225,35 @@ export function useCreateBooking() {
       location?: string;
       notes?: string;
       totalPrice?: number;
+      serviceTitle?: string;
     }) => {
       if (!user) throw new Error('Not authenticated');
       const { data, error } = await supabase
         .from('bookings')
         .insert({
-          service_id: params.serviceId,
-          customer_id: user.id,
-          provider_id: params.providerId,
+          service_id:   params.serviceId,
+          customer_id:  user.id,
+          provider_id:  params.providerId,
           scheduled_at: params.scheduledAt ?? null,
-          location: params.location ?? null,
-          notes: params.notes ?? null,
-          total_price: params.totalPrice ?? null,
+          location:     params.location ?? null,
+          notes:        params.notes ?? null,
+          total_price:  params.totalPrice ?? null,
         })
         .select()
         .single();
       if (error) throw error;
+
+      // Notify the provider
+      await sendPushNotification({
+        userId:   params.providerId,
+        title:    'New Booking Request 📅',
+        body:     `You have a new booking request for ${params.serviceTitle ?? 'your service'}.`,
+        type:     'booking_request',
+        category: 'bookings',
+        priority: 'high',
+        data:     { booking_id: (data as Booking).id },
+      });
+
       return data as Booking;
     },
     onSuccess: () => {
@@ -249,14 +263,45 @@ export function useCreateBooking() {
 }
 
 export function useUpdateBookingStatus() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { bookingId: string; status: string }) => {
+    mutationFn: async (params: {
+      bookingId: string;
+      status: string;
+      customerId?: string;
+      providerId?: string;
+      serviceTitle?: string;
+    }) => {
       const { error } = await supabase
         .from('bookings')
         .update({ status: params.status })
         .eq('id', params.bookingId);
       if (error) throw error;
+
+      // Notify the other party
+      const statusMessages: Record<string, { title: string; body: string; notifyCustomer: boolean }> = {
+        accepted:    { title: 'Booking Accepted ✅', body: `Your booking for ${params.serviceTitle ?? 'a service'} has been accepted.`, notifyCustomer: true },
+        declined:    { title: 'Booking Declined', body: `Your booking for ${params.serviceTitle ?? 'a service'} was declined.`, notifyCustomer: true },
+        in_progress: { title: 'Service Started 🔧', body: `Your service ${params.serviceTitle ?? ''} has started.`, notifyCustomer: true },
+        completed:   { title: 'Service Completed 🎉', body: `Your booking for ${params.serviceTitle ?? 'a service'} is complete. Please leave a review!`, notifyCustomer: true },
+        cancelled:   { title: 'Booking Cancelled', body: `A booking for ${params.serviceTitle ?? 'a service'} was cancelled.`, notifyCustomer: false },
+      };
+      const msg = statusMessages[params.status];
+      if (msg) {
+        const targetId = msg.notifyCustomer ? params.customerId : params.providerId;
+        if (targetId) {
+          await sendPushNotification({
+            userId:   targetId,
+            title:    msg.title,
+            body:     msg.body,
+            type:     'booking_status',
+            category: 'bookings',
+            priority: 'high',
+            data:     { booking_id: params.bookingId, status: params.status },
+          });
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
@@ -385,12 +430,12 @@ export function useAvailability(professionalId?: string) {
 }
 
 export function useSaveAvailability() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: {
       slots: Array<{ day_of_week: number; start_time: string; end_time: string; is_available: boolean }>;
     }) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       // Delete existing and re-insert
       await supabase.from('professional_availability').delete().eq('professional_id', user.id);
@@ -415,10 +460,10 @@ export function useSaveAvailability() {
 // ---- Professional Profile ----
 
 export function useUpdateProfessionalProfile() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: Record<string, unknown>) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { data, error } = await supabase
         .from('profiles')
@@ -555,7 +600,7 @@ export function useNearbyProfessionals(limit = 10) {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .in('role', ['professional', 'customer'])
+        .in('role', ['professional'])
         .order('rating', { ascending: false })
         .limit(limit);
       if (error) throw error;

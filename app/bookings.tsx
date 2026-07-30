@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert, Platform } from 'react-native';
+import { useState, useCallback } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, Platform, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from '@/src/components/ui/Text';
 import { Avatar } from '@/src/components/ui/Avatar';
@@ -30,8 +30,15 @@ export default function BookingsScreen() {
   const [activeTab, setActiveTab] = useState<StatusTab>('all');
   const [viewMode, setViewMode] = useState<'customer' | 'provider'>(profile?.role === 'professional' ? 'provider' : 'customer');
 
-  const { data: bookings, isLoading, error } = useMyBookings(viewMode);
+  const [refreshing, setRefreshing] = useState(false);
+  const { data: bookings, isLoading, error, refetch } = useMyBookings(viewMode);
   const updateStatus = useUpdateBookingStatus();
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   if (isGuest) return (
     <View style={s.root}>
@@ -94,7 +101,11 @@ export default function BookingsScreen() {
       {isLoading ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16 }}><ListSkeleton count={3} /></ScrollView>
       ) : filtered.length > 0 ? (
-        <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={s.list}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+        >
           {filtered.map((booking) => {
             const otherParty = viewMode === 'customer' ? booking.provider : booking.customer;
             const cfg = STATUS_CONFIG[booking.status] ?? STATUS_CONFIG.pending;
@@ -187,11 +198,16 @@ export default function BookingsScreen() {
           })}
         </ScrollView>
       ) : (
-        <EmptyState
-          icon={<Calendar size={56} color="#2563EB" strokeWidth={1.5} />}
-          title="No bookings"
-          description={viewMode === 'customer' ? 'Browse services and book your first appointment.' : "When customers book your services, they'll appear here."}
-        />
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+        >
+          <EmptyState
+            icon={<Calendar size={56} color="#2563EB" strokeWidth={1.5} />}
+            title="No bookings"
+            description={viewMode === 'customer' ? 'Browse services and book your first appointment.' : "When customers book your services, they'll appear here."}
+          />
+        </ScrollView>
       )}
     </View>
   );

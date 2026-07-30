@@ -1,5 +1,7 @@
-import { View, ScrollView, StyleSheet, Pressable, Platform } from 'react-native';
+import { useCallback } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Platform, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Text } from '@/src/components/ui/Text';
 import { Header } from '@/src/components/layout/Header';
 import { JobCard } from '@/src/components/cards/JobCard';
@@ -15,9 +17,18 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function ActivityScreen() {
-  const { data: recentJobs,   isLoading: recentLoading,  error: recentError  } = useRecentlyViewedJobs();
-  const { data: applications, isLoading: appsLoading,    error: appsError    } = useMyApplications();
-  const { data: savedJobs,    isLoading: savedLoading,   error: savedError   } = useBookmarkedJobs();
+  const queryClient = useQueryClient();
+  const { data: recentJobs,   isLoading: recentLoading,  error: recentError,  isFetching: recentFetching  } = useRecentlyViewedJobs();
+  const { data: applications, isLoading: appsLoading,    error: appsError,    isFetching: appsFetching    } = useMyApplications();
+  const { data: savedJobs,    isLoading: savedLoading,   error: savedError,   isFetching: savedFetching   } = useBookmarkedJobs();
+
+  const isFetching = recentFetching || appsFetching || savedFetching;
+
+  const onRefresh = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['recently-viewed-jobs'] });
+    queryClient.invalidateQueries({ queryKey: ['my-applications'] });
+    queryClient.invalidateQueries({ queryKey: ['bookmarked-jobs'] });
+  }, [queryClient]);
 
   if (recentError || appsError || savedError) return (
     <View style={s.root}>
@@ -32,7 +43,13 @@ export default function ActivityScreen() {
     <View style={s.root}>
       <Header title="Activity" subtitle="Your recent activity" showActions />
 
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={s.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isFetching} onRefresh={onRefresh} tintColor="#2563EB" />
+        }
+      >
 
         {/* Summary strip */}
         <View style={s.summaryRow}>
@@ -60,7 +77,13 @@ export default function ActivityScreen() {
         ) : null}
 
         {/* Recently Viewed */}
-        <Section title="Recently Viewed" icon={<Eye size={16} color="#2563EB" strokeWidth={2} />} iconBg="#EFF6FF" count={recentJobs?.length}>
+        <Section
+          title="Recently Viewed"
+          icon={<Eye size={16} color="#2563EB" strokeWidth={2} />}
+          iconBg="#EFF6FF"
+          count={recentJobs?.length}
+          onSeeAll={recentJobs && recentJobs.length > 5 ? () => router.push('/search') : undefined}
+        >
           {recentLoading ? <ListSkeleton count={2} /> : recentJobs && recentJobs.length > 0 ? (
             recentJobs.slice(0, 5).map((job) => (
               <JobCard key={job.id} job={job} company={job.company ?? undefined} onPress={() => router.push(`/job/${job.id}`)} />
@@ -69,7 +92,13 @@ export default function ActivityScreen() {
         </Section>
 
         {/* Applied Jobs */}
-        <Section title="Applied Jobs" icon={<Briefcase size={16} color="#14B8A6" strokeWidth={2} />} iconBg="#F0FDFA" count={applications?.length}>
+        <Section
+          title="Applied Jobs"
+          icon={<Briefcase size={16} color="#14B8A6" strokeWidth={2} />}
+          iconBg="#F0FDFA"
+          count={applications?.length}
+          onSeeAll={applications && applications.length > 5 ? () => router.push('/applications') : undefined}
+        >
           {appsLoading ? <ListSkeleton count={2} /> : applications && applications.length > 0 ? (
             applications.slice(0, 5).map((app) => {
               const job = app.job;
@@ -93,7 +122,13 @@ export default function ActivityScreen() {
         </Section>
 
         {/* Saved Jobs */}
-        <Section title="Saved Jobs" icon={<Heart size={16} color="#F59E0B" strokeWidth={2} />} iconBg="#FFFBEB" count={savedJobs?.length}>
+        <Section
+          title="Saved Jobs"
+          icon={<Heart size={16} color="#F59E0B" strokeWidth={2} />}
+          iconBg="#FFFBEB"
+          count={savedJobs?.length}
+          onSeeAll={savedJobs && savedJobs.length > 5 ? () => router.push('/bookmarks') : undefined}
+        >
           {savedLoading ? <ListSkeleton count={2} /> : savedJobs && savedJobs.length > 0 ? (
             savedJobs.slice(0, 5).map((job) => (
               <JobCard key={job.id} job={job} company={job.company ?? undefined} onPress={() => router.push(`/job/${job.id}`)} />
@@ -107,13 +142,30 @@ export default function ActivityScreen() {
   );
 }
 
-function Section({ title, icon, iconBg, count, children }: { title: string; icon: React.ReactNode; iconBg: string; count?: number; children: React.ReactNode }) {
+function Section({ title, icon, iconBg, count, onSeeAll, children }: {
+  title: string;
+  icon: React.ReactNode;
+  iconBg: string;
+  count?: number;
+  onSeeAll?: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <View style={s.section}>
       <View style={s.sectionHeader}>
         <View style={[s.sectionIconWrap, { backgroundColor: iconBg }]}>{icon}</View>
         <Text style={s.sectionTitle}>{title}</Text>
-        {count !== undefined && count > 0 ? <View style={s.sectionBadge}><Text style={s.sectionBadgeText}>{count}</Text></View> : null}
+        {count !== undefined && count > 0 ? (
+          <View style={s.sectionBadge}>
+            <Text style={s.sectionBadgeText}>{count}</Text>
+          </View>
+        ) : null}
+        {onSeeAll ? (
+          <Pressable onPress={onSeeAll} hitSlop={8} style={s.seeAllBtn}>
+            <Text style={s.seeAllText}>See all</Text>
+            <ChevronRight size={13} color="#2563EB" strokeWidth={2.5} />
+          </Pressable>
+        ) : null}
       </View>
       <View style={s.sectionBody}>{children}</View>
     </View>
@@ -144,6 +196,8 @@ const s = StyleSheet.create({
   sectionTitle:  { fontSize: 15, fontWeight: '700', color: '#0F172A', flex: 1 },
   sectionBadge:  { backgroundColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   sectionBadgeText: { fontSize: 11, fontWeight: '600', color: '#64748B' },
+  seeAllBtn:     { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  seeAllText:    { fontSize: 12, fontWeight: '600', color: '#2563EB' },
   sectionBody:   {},
 
   appCard: {

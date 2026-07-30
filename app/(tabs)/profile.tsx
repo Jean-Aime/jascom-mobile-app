@@ -89,14 +89,15 @@ export default function ProfileScreen() {
   ];
 
   const employerMenu: MenuItem[] = [
-    { icon: LayoutDashboard, label: 'Dashboard',       color: '#2563EB', bg: '#EFF6FF', route: '/employer/dashboard' },
-    { icon: Briefcase,       label: 'My Jobs',          color: '#14B8A6', bg: '#F0FDFA', route: '/employer/jobs' },
-    { icon: Users,           label: 'Applicants',       color: '#F59E0B', bg: '#FFFBEB', route: '/employer/applicants' },
-    { icon: Star,            label: 'Saved Candidates', color: '#22C55E', bg: '#F0FDF4', route: '/employer/candidates' },
-    { icon: Building2,       label: 'Company Profile',  color: '#2563EB', bg: '#EFF6FF', route: '/company-setup' },
-    { icon: ShieldCheck,     label: 'Verification',     color: '#14B8A6', bg: '#F0FDFA', route: '/company-verification' },
-    { icon: Bell,            label: 'Notifications',    color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
-    { icon: Settings,        label: 'Settings',         color: '#64748B', bg: '#F8FAFC', route: '/settings' },
+    { icon: LayoutDashboard, label: 'Dashboard',         color: '#2563EB', bg: '#EFF6FF', route: '/employer/dashboard' },
+    { icon: Briefcase,       label: 'My Jobs',            color: '#14B8A6', bg: '#F0FDFA', route: '/employer/jobs' },
+    { icon: Users,           label: 'Applicants',         color: '#F59E0B', bg: '#FFFBEB', route: '/employer/applicants' },
+    { icon: Calendar,        label: 'Interviews',         color: '#8B5CF6', bg: '#F5F3FF', route: '/employer/interviews' },
+    { icon: Star,            label: 'Saved Candidates',   color: '#22C55E', bg: '#F0FDF4', route: '/employer/candidates' },
+    { icon: Building2,       label: 'Company Profile',    color: '#2563EB', bg: '#EFF6FF', route: '/company-setup' },
+    { icon: ShieldCheck,     label: 'Verification',       color: '#14B8A6', bg: '#F0FDFA', route: '/company-verification' },
+    { icon: Bell,            label: 'Notifications',      color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
+    { icon: Settings,        label: 'Settings',           color: '#64748B', bg: '#F8FAFC', route: '/settings' },
   ];
 
   const professionalMenu: MenuItem[] = [

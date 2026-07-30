@@ -55,39 +55,31 @@ export default function VerifyEmailScreen() {
     setVerifying(true);
     setSubmitError(null);
     try {
-      // Always resolve email fresh — store may not have hydrated yet after signup
       const { data: { session: liveSession } } = await supabase.auth.getSession();
       const resolvedEmail = liveSession?.user?.email ?? email;
-      console.log('[OTP] verifyOtp — email:', resolvedEmail, 'token:', otp);
       const { data, error } = await supabase.auth.verifyOtp({
         email: resolvedEmail,
         token: otp,
         type: 'signup',
       });
-      console.log('[OTP] result — error:', JSON.stringify(error), 'user:', data?.user?.id);
       if (error) throw error;
 
       if (data.user) {
-        const { error: updateErr } = await supabase
+        await supabase
           .from('profiles')
           .update({ email_verified: true })
           .eq('id', data.user.id);
-        console.log('[OTP] profile update error:', JSON.stringify(updateErr));
 
-        // Poll until store reflects the update before navigating
         for (let i = 0; i < 8; i++) {
           await refreshProfile();
           const verified = useAuthStore.getState().profile?.email_verified;
-          console.log('[OTP] poll', i, '— email_verified:', verified);
           if (verified) break;
           await new Promise((r) => setTimeout(r, 300));
         }
       }
 
-      console.log('[OTP] navigating to /verify-phone');
       router.replace('/verify-phone');
     } catch (err: unknown) {
-      console.log('[OTP] error:', JSON.stringify(err));
       setSubmitError(getAuthErrorMessage(err));
       setVerifying(false);
     }

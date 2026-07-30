@@ -66,10 +66,21 @@ export default function DocumentsScreen() {
         .upload(path, bytes, { contentType: mimeType, upsert: true });
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
-      const publicUrl = urlData.publicUrl + '?t=' + Date.now();
+      let fileUrl: string;
+      if (docType.accept === 'image') {
+        // Cover photo is public (avatars bucket)
+        const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
+        fileUrl = urlData.publicUrl + '?t=' + Date.now();
+      } else {
+        // CV is private (documents bucket) — use a long-lived signed URL
+        const { data: signedData, error: signError } = await supabase.storage
+          .from(bucket)
+          .createSignedUrl(path, 60 * 60 * 24 * 365 * 10); // 10 years
+        if (signError) throw signError;
+        fileUrl = signedData.signedUrl;
+      }
 
-      await updateProfile.mutateAsync({ id: profile.id, [docType.key]: publicUrl });
+      await updateProfile.mutateAsync({ id: profile.id, [docType.key]: fileUrl });
       await refreshProfile();
       Alert.alert('Success', `${docType.label} uploaded successfully!`);
     } catch (e) {

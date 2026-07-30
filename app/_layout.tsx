@@ -11,7 +11,10 @@ import {
 } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
+import { usePushToken } from '@/src/hooks/usePushToken';
+import { useUserPresence } from '@/src/hooks/useUserPresence';
 import { useAuthStore } from '@/src/store/authStore';
+import { useSettingsStore } from '@/src/store/settingsStore';
 import { QueryProvider } from '@/src/lib/queryClient';
 import { MobileFrame } from '@/src/components/layout/MobileFrame';
 
@@ -24,6 +27,8 @@ const authRoutes = [
 
 export default function RootLayout() {
   useFrameworkReady();
+  usePushToken();
+  useUserPresence();
   const cleanupRef = useRef<(() => void) | null>(null);
 
   const [fontsLoaded, fontError] = useFonts({
@@ -35,6 +40,7 @@ export default function RootLayout() {
   });
 
   const initialize    = useAuthStore((s) => s.initialize);
+  const loadSettings  = useSettingsStore((s) => s.load);
   const session       = useAuthStore((s) => s.session);
   const isInitialized = useAuthStore((s) => s.isInitialized);
   const isGuest       = useAuthStore((s) => s.isGuest);
@@ -45,8 +51,9 @@ export default function RootLayout() {
 
   useEffect(() => {
     initialize().then((cleanup) => { cleanupRef.current = cleanup; });
+    loadSettings();
     return () => { cleanupRef.current?.(); };
-  }, [initialize]);
+  }, [initialize, loadSettings]);
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
@@ -95,10 +102,11 @@ export default function RootLayout() {
     <QueryProvider>
       <MobileFrame>
         <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)"      options={{ headerShown: false }} />
-          <Stack.Screen name="admin"       options={{ headerShown: false }} />
-          <Stack.Screen name="job-seeker"  options={{ headerShown: false }} />
-          <Stack.Screen name="verify-phone" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)"       options={{ headerShown: false }} />
+          <Stack.Screen name="admin"         options={{ headerShown: false }} />
+          <Stack.Screen name="job-seeker"    options={{ headerShown: false }} />
+          <Stack.Screen name="employer"      options={{ headerShown: false }} />
+          <Stack.Screen name="verify-phone"  options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
         <StatusBar style="auto" />

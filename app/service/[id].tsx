@@ -10,7 +10,8 @@ import { Input } from '@/src/components/ui/Input';
 import { RatingStars } from '@/src/components/ui/RatingStars';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, MapPin, Clock, ShieldCheck, Star, MessageCircle, Calendar, CheckCircle2, XCircle, AlertCircle, Heart, Flag } from 'lucide-react-native';
-import { useServiceById, useReviewsForTarget, useCreateBooking, useCreateReview } from '@/src/hooks/useServices';
+import { ReviewsSection } from '@/src/components/ui/ReviewsSection';
+import { useServiceById, useCreateBooking } from '@/src/hooks/useServices';
 import { useIsBookmarked, useToggleBookmark } from '@/src/hooks/useJobSeeker';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
 import { ReportModal } from '@/src/components/feedback/ReportModal';
@@ -26,11 +27,9 @@ export default function ServiceDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const user = useAuthStore((s) => s.user);
   const isGuest = useAuthStore((s) => s.isGuest);
-  const { profile } = useAuthStore();
+  const profile = useAuthStore((s) => s.profile);
   const { data: service, isLoading, error } = useServiceById(id);
-  const { data: reviews } = useReviewsForTarget('service', id);
   const [showBooking, setShowBooking] = useState(false);
-  const [showReview, setShowReview] = useState(false);
   const [showGuestModal, setShowGuestModal] = useState(false);
   const [showReport, setShowReport] = useState(false);
 
@@ -195,34 +194,8 @@ export default function ServiceDetailsScreen() {
 
         {/* Reviews */}
         <View style={styles.detailSection}>
-          <View style={styles.reviewHeader}>
-            <Text variant="h4" weight="bold" className="text-neutral-900">Reviews ({reviews?.length ?? 0})</Text>
-            {user && !isGuest ? (
-              <Pressable onPress={() => setShowReview(true)} accessibilityRole="button" accessibilityLabel="Write a review">
-                <Text variant="label" weight="medium" className="text-primary-600">Write a Review</Text>
-              </Pressable>
-            ) : isGuest ? (
-              <Pressable onPress={() => setShowGuestModal(true)} accessibilityRole="button" accessibilityLabel="Sign in to write a review">
-                <Text variant="label" weight="medium" className="text-neutral-400">Write a Review</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          {reviews && reviews.length > 0 ? (
-            reviews.map((review) => (
-              <Card key={review.id} className="mb-3">
-                <View style={styles.reviewHeader}>
-                  <Avatar name={review.author?.full_name ?? 'User'} uri={review.author?.avatar_url} size={36} />
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text variant="label" weight="semiBold" className="text-neutral-900">{review.author?.full_name}</Text>
-                    <RatingStars rating={review.rating} size={11} />
-                  </View>
-                </View>
-                {review.comment ? <Text variant="body" className="text-neutral-600 mt-2">{review.comment}</Text> : null}
-              </Card>
-            ))
-          ) : (
-            <Text variant="body" className="text-neutral-500">No reviews yet</Text>
-          )}
+          <Text style={styles.sectionTitle}>Reviews</Text>
+          <ReviewsSection targetType="service" targetId={id} canReview={!!user && !isGuest} />
         </View>
       </ScrollView>
 
@@ -245,12 +218,7 @@ export default function ServiceDetailsScreen() {
         </Button>
       </View>
 
-      {/* Booking Modal */}
       <BookingModal visible={showBooking} onClose={() => setShowBooking(false)} service={service} />
-
-      {/* Review Modal */}
-      <ReviewModal visible={showReview} onClose={() => setShowReview(false)} serviceId={service.id} />
-
       <GuestSignInModal visible={showGuestModal} onClose={() => setShowGuestModal(false)} title="Sign in to Book" message="Create an account to book services, message providers, and save your favourites." action="book" />
       <ReportModal visible={showReport} onClose={() => setShowReport(false)} targetType="service" targetId={service.id} targetLabel="Service" />
     </SafeAreaView>
@@ -324,50 +292,6 @@ function BookingModal({ visible, onClose, service }: { visible: boolean; onClose
   );
 }
 
-function ReviewModal({ visible, onClose, serviceId }: { visible: boolean; onClose: () => void; serviceId: string }) {
-  const createReview = useCreateReview();
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-
-  const handleSubmit = async () => {
-    try {
-      await createReview.mutateAsync({ targetType: 'service', targetId: serviceId, rating, comment: comment || undefined });
-      Alert.alert('Success', 'Review submitted!', [{ text: 'OK', onPress: () => { onClose(); setRating(5); setComment(''); } }]);
-    } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to submit review');
-    }
-  };
-
-  return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <Text variant="h4" weight="bold" className="text-neutral-900">Write a Review</Text>
-            <Pressable onPress={onClose} hitSlop={8}><XCircle size={24} color="#94A3B8" strokeWidth={2} /></Pressable>
-          </View>
-          <View>
-            <Text variant="label" weight="medium" className="text-neutral-700 mb-3">Rating</Text>
-            <View style={styles.starRow}>
-              {[1, 2, 3, 4, 5].map((s) => (
-                <Pressable key={s} onPress={() => setRating(s)} hitSlop={8}>
-                  <Star size={36} color={s <= rating ? '#F59E0B' : '#CBD5E1'} strokeWidth={2} fill={s <= rating ? '#F59E0B' : 'transparent'} />
-                </Pressable>
-              ))}
-            </View>
-            <View style={{ height: 16 }} />
-            <Input label="Comment (optional)" placeholder="Share your experience..." value={comment} onChangeText={setComment} multiline numberOfLines={4} style={{ minHeight: 100 }} />
-            <View style={{ height: 20 }} />
-            <Button variant="primary" size="lg" className="w-full" loading={createReview.isPending} onPress={handleSubmit}>
-              <Text variant="label" weight="semiBold" className="text-white">Submit Review</Text>
-            </Button>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 8 },
@@ -380,11 +304,10 @@ const styles = StyleSheet.create({
   detailSection: { marginTop: 20 },
   detailRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   listItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 12 },
   bottomBar: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 12, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E2E8F0' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '90%' },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  starRow: { flexDirection: 'row', gap: 12 },
 });

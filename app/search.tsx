@@ -2,14 +2,13 @@ import { useState, useCallback, useRef } from 'react';
 import {
   View, StyleSheet, Pressable, FlatList,
   TextInput, ActivityIndicator, KeyboardAvoidingView,
-  Platform, Keyboard, useColorScheme,
+  Platform, Keyboard,
 } from 'react-native';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/src/components/ui/Text';
-import { Card } from '@/src/components/ui/Card';
 import { Avatar } from '@/src/components/ui/Avatar';
-import { Badge } from '@/src/components/ui/Badge';
 import { JobCard } from '@/src/components/cards/JobCard';
 import { ServiceCard } from '@/src/components/cards/ServiceCard';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
@@ -22,23 +21,29 @@ import { useJobs, useSearchCompanies, useSearchProfessionals } from '@/src/hooks
 import { useServices } from '@/src/hooks/useServices';
 import { useAuthStore } from '@/src/store/authStore';
 import { useGuestModal } from '@/src/hooks/useGuestModal';
+import { rw, rh, rf } from '@/src/utils/responsive';
 
 type Tab = 'jobs' | 'services' | 'companies' | 'professionals';
 
 const TABS: { id: Tab; label: string; Icon: typeof Briefcase }[] = [
-  { id: 'jobs',          label: 'Jobs',       Icon: Briefcase  },
-  { id: 'services',      label: 'Services',   Icon: Wrench     },
-  { id: 'companies',     label: 'Companies',  Icon: Building2  },
-  { id: 'professionals', label: 'People',     Icon: User       },
+  { id: 'jobs',          label: 'Jobs',      Icon: Briefcase },
+  { id: 'services',      label: 'Services',  Icon: Wrench    },
+  { id: 'companies',     label: 'Companies', Icon: Building2 },
+  { id: 'professionals', label: 'People',    Icon: User      },
 ];
 
 const JOB_FILTERS = ['Full-time', 'Part-time', 'Remote', 'Contract', 'Internship'];
 
+const ACCENT: Record<Tab, string> = {
+  jobs:          '#2563EB',
+  services:      '#14B8A6',
+  companies:     '#F59E0B',
+  professionals: '#8B5CF6',
+};
+
 export default function SearchScreen() {
-  const insets   = useSafeAreaInsets();
-  const scheme   = useColorScheme();
-  const isDark   = scheme === 'dark';
-  const isGuest  = useAuthStore((s) => s.isGuest);
+  const insets  = useSafeAreaInsets();
+  const isGuest = useAuthStore((s) => s.isGuest);
   const { visible, options, showGuestModal, hideGuestModal } = useGuestModal();
 
   const inputRef = useRef<TextInput>(null);
@@ -54,8 +59,8 @@ export default function SearchScreen() {
     );
   }, []);
 
-  const { data: jobs,      isLoading: jobsLoading }    = useJobs({
-    search:  query || undefined,
+  const { data: jobs,            isLoading: jobsLoading }          = useJobs({
+    search:   query || undefined,
     isRemote: activeFilters.includes('Remote') ? true : undefined,
     jobType:  activeFilters.includes('Full-time')  ? 'full_time'
             : activeFilters.includes('Part-time')  ? 'part_time'
@@ -63,8 +68,8 @@ export default function SearchScreen() {
             : activeFilters.includes('Internship') ? 'internship'
             : undefined,
   });
-  const { data: services,   isLoading: servicesLoading }     = useServices({ search: query || undefined });
-  const { data: companies  = [], isLoading: companiesLoading }    = useSearchCompanies(query || undefined);
+  const { data: services,        isLoading: servicesLoading }      = useServices({ search: query || undefined });
+  const { data: companies  = [], isLoading: companiesLoading }     = useSearchCompanies(query || undefined);
   const { data: professionals = [], isLoading: professionalsLoading } = useSearchProfessionals(query || undefined);
 
   const isLoading =
@@ -79,24 +84,12 @@ export default function SearchScreen() {
     : activeTab === 'companies'   ? companies.length
     : professionals.length;
 
-  // ── colours ──────────────────────────────────────────────────────────────
-  const bg          = isDark ? '#0F172A' : '#F8FAFC';
-  const headerBg    = isDark ? '#1E293B' : '#fff';
-  const inputBg     = isDark ? '#334155' : '#F1F5F9';
-  const inputColor  = isDark ? '#F1F5F9' : '#0F172A';
-  const borderColor = isDark ? '#334155' : '#E2E8F0';
-  const textPrimary = isDark ? '#F1F5F9' : '#0F172A';
-  const textMuted   = isDark ? '#94A3B8' : '#64748B';
-  const cardBg      = isDark ? '#1E293B' : '#fff';
-
-  // ── tab switch ────────────────────────────────────────────────────────────
   const switchTab = useCallback((id: Tab) => {
     setActiveTab(id);
     setShowFilters(false);
     Keyboard.dismiss();
   }, []);
 
-  // ── list data ─────────────────────────────────────────────────────────────
   type ListItem =
     | { _type: 'job';          data: NonNullable<typeof jobs>[number] }
     | { _type: 'service';      data: NonNullable<typeof services>[number] }
@@ -150,33 +143,37 @@ export default function SearchScreen() {
           accessibilityRole="button"
           accessibilityLabel={`View ${c.name}`}
         >
-          <View style={[styles.rowCard, { backgroundColor: cardBg, borderColor }]}>
-            <Avatar name={c.name} uri={c.logo_url} size={48} />
-            <View style={styles.rowInfo}>
-              <View style={styles.rowTitleRow}>
-                <Text style={[styles.rowTitle, { color: textPrimary }]} numberOfLines={1}>{c.name}</Text>
-                {c.verification_status === 'verified' && (
-                  <ShieldCheck size={14} color="#2563EB" strokeWidth={2} />
-                )}
+          <View style={styles.rowCard}>
+            <View style={[styles.accentBar, { backgroundColor: ACCENT.companies }]} />
+            <View style={styles.rowInner}>
+              <Avatar name={c.name} uri={c.logo_url} size={rw(44)} />
+              <View style={styles.rowInfo}>
+                <View style={styles.rowTitleRow}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>{c.name}</Text>
+                  {c.verification_status === 'verified' && (
+                    <ShieldCheck size={rw(13)} color="#2563EB" strokeWidth={2} />
+                  )}
+                </View>
+                {c.industry ? (
+                  <Text style={styles.rowSub} numberOfLines={1}>{c.industry}</Text>
+                ) : null}
+                {c.location ? (
+                  <View style={styles.metaRow}>
+                    <MapPin size={rw(11)} color="#94A3B8" strokeWidth={2} />
+                    <Text style={styles.rowMeta} numberOfLines={1}> {c.location}</Text>
+                  </View>
+                ) : null}
               </View>
-              {c.industry ? (
-                <Text style={[styles.rowSub, { color: textMuted }]} numberOfLines={1}>{c.industry}</Text>
-              ) : null}
-              {c.location ? (
-                <View style={styles.locationRow}>
-                  <MapPin size={11} color="#94A3B8" strokeWidth={2} />
-                  <Text style={[styles.rowMeta, { color: textMuted }]} numberOfLines={1}> {c.location}</Text>
+              {c.employee_count ? (
+                <View style={styles.countPill}>
+                  <Text style={styles.countText}>{c.employee_count}+</Text>
                 </View>
               ) : null}
             </View>
-            {c.employee_count ? (
-              <Badge variant="neutral">{c.employee_count}+</Badge>
-            ) : null}
           </View>
         </Pressable>
       );
     }
-    // professional
     const p = item.data;
     return (
       <Pressable
@@ -185,33 +182,36 @@ export default function SearchScreen() {
         accessibilityRole="button"
         accessibilityLabel={`View ${p.full_name}`}
       >
-        <View style={[styles.rowCard, { backgroundColor: cardBg, borderColor }]}>
-          <Avatar name={p.full_name} uri={p.avatar_url} size={48} />
-          <View style={styles.rowInfo}>
-            <View style={styles.rowTitleRow}>
-              <Text style={[styles.rowTitle, { color: textPrimary }]} numberOfLines={1}>{p.full_name}</Text>
-              {p.verification_status === 'verified' && (
-                <ShieldCheck size={14} color="#2563EB" strokeWidth={2} />
-              )}
-            </View>
-            {p.professional_title ? (
-              <Text style={[styles.rowSub, { color: textMuted }]} numberOfLines={1}>{p.professional_title}</Text>
-            ) : null}
-            {p.location ? (
-              <View style={styles.locationRow}>
-                <MapPin size={11} color="#94A3B8" strokeWidth={2} />
-                <Text style={[styles.rowMeta, { color: textMuted }]} numberOfLines={1}> {p.location}</Text>
+        <View style={styles.rowCard}>
+          <View style={[styles.accentBar, { backgroundColor: ACCENT.professionals }]} />
+          <View style={styles.rowInner}>
+            <Avatar name={p.full_name} uri={p.avatar_url} size={rw(44)} />
+            <View style={styles.rowInfo}>
+              <View style={styles.rowTitleRow}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{p.full_name}</Text>
+                {p.verification_status === 'verified' && (
+                  <ShieldCheck size={rw(13)} color="#2563EB" strokeWidth={2} />
+                )}
               </View>
-            ) : null}
-          </View>
-          <View style={styles.ratingWrap}>
-            <Star size={11} color="#F59E0B" strokeWidth={2} fill="#F59E0B" />
-            <Text style={[styles.ratingText, { color: textPrimary }]}> {p.rating?.toFixed(1) ?? '—'}</Text>
+              {p.professional_title ? (
+                <Text style={styles.rowSub} numberOfLines={1}>{p.professional_title}</Text>
+              ) : null}
+              {p.location ? (
+                <View style={styles.metaRow}>
+                  <MapPin size={rw(11)} color="#94A3B8" strokeWidth={2} />
+                  <Text style={styles.rowMeta} numberOfLines={1}> {p.location}</Text>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.ratingPill}>
+              <Star size={rw(11)} color="#F59E0B" strokeWidth={2} fill="#F59E0B" />
+              <Text style={styles.ratingText}> {p.rating?.toFixed(1) ?? '—'}</Text>
+            </View>
           </View>
         </View>
       </Pressable>
     );
-  }, [isGuest, showGuestModal, cardBg, borderColor, textPrimary, textMuted]);
+  }, [isGuest, showGuestModal]);
 
   const emptyIcon = {
     jobs:          <Briefcase  size={48} color="#2563EB" strokeWidth={1.5} />,
@@ -236,32 +236,36 @@ export default function SearchScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: bg }}
+      style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={0}
     >
-      {/* ── STATUS BAR SPACER ── */}
-      <View style={{ height: insets.top, backgroundColor: headerBg }} />
-
-      {/* ── SEARCH HEADER ── */}
-      <View style={[styles.header, { backgroundColor: headerBg, borderBottomColor: borderColor }]}>
+      {/* ── GRADIENT HEADER ── */}
+      <LinearGradient
+        colors={['#0F172A', '#1E3A8A']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[styles.header, { paddingTop: insets.top + rh(12) }]}
+      >
+        {/* Back */}
         <Pressable
           onPress={() => router.back()}
           hitSlop={12}
-          style={styles.backBtn}
+          style={styles.frostedBtn}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
-          <ArrowLeft size={22} color={textPrimary} strokeWidth={2} />
+          <ArrowLeft size={rw(20)} color="#fff" strokeWidth={2} />
         </Pressable>
 
-        <View style={[styles.inputWrap, { backgroundColor: inputBg }]}>
-          <Search size={17} color="#94A3B8" strokeWidth={2} />
+        {/* Search input */}
+        <View style={styles.inputWrap}>
+          <Search size={rw(16)} color="rgba(255,255,255,0.5)" strokeWidth={2} />
           <TextInput
             ref={inputRef}
-            style={[styles.input, { color: inputColor }]}
+            style={styles.input}
             placeholder="Search jobs, services, companies…"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="rgba(255,255,255,0.4)"
             value={query}
             onChangeText={setQuery}
             autoCapitalize="none"
@@ -276,37 +280,38 @@ export default function SearchScreen() {
               hitSlop={10}
               accessibilityLabel="Clear search"
             >
-              <X size={17} color="#94A3B8" strokeWidth={2} />
+              <X size={rw(16)} color="rgba(255,255,255,0.5)" strokeWidth={2} />
             </Pressable>
           ) : null}
         </View>
 
+        {/* Filter toggle (jobs only) */}
         {activeTab === 'jobs' ? (
           <Pressable
             onPress={() => setShowFilters((v) => !v)}
             hitSlop={12}
-            style={[styles.filterBtn, showFilters && { backgroundColor: '#EFF6FF' }]}
+            style={[styles.frostedBtn, showFilters && styles.frostedBtnActive]}
             accessibilityLabel="Toggle filters"
           >
-            <SlidersHorizontal size={20} color={showFilters ? '#2563EB' : textMuted} strokeWidth={2} />
+            <SlidersHorizontal size={rw(18)} color={showFilters ? '#60A5FA' : 'rgba(255,255,255,0.7)'} strokeWidth={2} />
           </Pressable>
         ) : null}
-      </View>
+      </LinearGradient>
 
       {/* ── TABS ── */}
-      <View style={[styles.tabsBar, { backgroundColor: headerBg, borderBottomColor: borderColor }]}>
-        {TABS.map(({ id, label, Icon }) => {
+      <View style={styles.tabsBar}>
+        {TABS.map(({ id, label, Icon }, i) => {
           const active = activeTab === id;
           return (
             <Pressable
               key={id}
               onPress={() => switchTab(id)}
-              style={[styles.tab, active && styles.tabActive]}
+              style={[styles.tab, i > 0 && { marginLeft: rw(6) }, active && styles.tabActive]}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`${label} tab`}
             >
-              <Icon size={14} color={active ? '#2563EB' : '#94A3B8'} strokeWidth={2} />
+              <Icon size={rw(13)} color={active ? '#fff' : '#64748B'} strokeWidth={2} />
               <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
             </Pressable>
           );
@@ -315,24 +320,24 @@ export default function SearchScreen() {
 
       {/* ── JOB FILTERS ── */}
       {showFilters && activeTab === 'jobs' ? (
-        <View style={[styles.filtersBar, { backgroundColor: headerBg, borderBottomColor: borderColor }]}>
+        <View style={styles.filtersBar}>
           <FlatList
             horizontal
             data={JOB_FILTERS}
             keyExtractor={(f) => f}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filtersList}
-            renderItem={({ item: f }) => {
+            renderItem={({ item: f, index }) => {
               const on = activeFilters.includes(f);
               return (
                 <Pressable
                   onPress={() => toggleFilter(f)}
-                  style={[styles.chip, on && styles.chipActive]}
+                  style={[styles.chip, index > 0 && { marginLeft: rw(8) }, on && styles.chipActive]}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                 >
                   <Text style={[styles.chipText, on && styles.chipTextActive]}>{f}</Text>
-                  {on ? <X size={11} color="#2563EB" strokeWidth={2.5} /> : null}
+                  {on ? <X size={rw(11)} color="#2563EB" strokeWidth={2.5} style={{ marginLeft: rw(3) }} /> : null}
                 </Pressable>
               );
             }}
@@ -342,8 +347,8 @@ export default function SearchScreen() {
 
       {/* ── RESULT COUNT ── */}
       {query ? (
-        <View style={[styles.resultBar, { backgroundColor: bg }]}>
-          <Text style={[styles.resultText, { color: textMuted }]}>
+        <View style={styles.resultBar}>
+          <Text style={styles.resultText}>
             {isLoading
               ? 'Searching…'
               : `${resultCount} result${resultCount !== 1 ? 's' : ''} for "${query}"`}
@@ -355,28 +360,18 @@ export default function SearchScreen() {
       {isLoading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color="#2563EB" />
-          <Text style={[styles.loadingText, { color: textMuted }]}>Searching…</Text>
+          <Text style={styles.loadingText}>Searching…</Text>
         </View>
       ) : listData.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <EmptyState
-            icon={emptyIcon}
-            title={emptyTitle}
-            description={emptyDesc}
-          />
+          <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDesc} />
         </View>
       ) : (
         <FlatList
           data={listData}
-          keyExtractor={(item, i) =>
-            item._type === 'job'          ? item.data.id
-            : item._type === 'service'   ? item.data.id
-            : item._type === 'company'   ? item.data.id
-            : item._type === 'professional' ? item.data.id
-            : String(i)
-          }
+          keyExtractor={(item, i) => item.data.id ?? String(i)}
           renderItem={renderItem}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + rh(24) }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
@@ -396,88 +391,104 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
+
   // ── Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 10,
-    borderBottomWidth: 1,
+    paddingHorizontal: rw(16),
+    paddingBottom: rh(14),
   },
-  backBtn: {
-    width: 36, height: 36, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
+  frostedBtn: {
+    width: rw(34),
+    height: rw(34),
+    borderRadius: rw(10),
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  frostedBtnActive: {
+    backgroundColor: 'rgba(96,165,250,0.25)',
+    borderColor: 'rgba(96,165,250,0.4)',
   },
   inputWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 10 : 8,
-    gap: 8,
+    borderRadius: rw(12),
+    paddingHorizontal: rw(12),
+    paddingVertical: Platform.OS === 'ios' ? rh(9) : rh(7),
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    marginLeft: rw(10),
+    marginRight: rw(10),
   },
   input: {
     flex: 1,
-    fontSize: 15,
+    fontSize: rf(14),
+    color: '#fff',
     padding: 0,
     margin: 0,
-  },
-  filterBtn: {
-    width: 36, height: 36, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
+    marginLeft: rw(8),
   },
 
   // ── Tabs
   tabsBar: {
     flexDirection: 'row',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: rw(14),
+    paddingVertical: rh(10),
+    backgroundColor: '#fff',
     borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   tab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: rh(8),
+    borderRadius: rw(10),
     borderWidth: 1,
     borderColor: '#E2E8F0',
     backgroundColor: 'transparent',
   },
   tabActive: {
-    borderColor: '#2563EB',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#1E3A8A',
+    borderColor: '#1E3A8A',
   },
   tabText: {
-    fontSize: 12,
+    fontSize: rf(11),
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#64748B',
+    marginLeft: rw(4),
   },
   tabTextActive: {
-    color: '#2563EB',
+    color: '#fff',
   },
 
   // ── Filters
   filtersBar: {
+    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    paddingVertical: 8,
+    borderBottomColor: '#E2E8F0',
+    paddingVertical: rh(8),
   },
   filtersList: {
-    paddingHorizontal: 16,
-    gap: 8,
+    paddingHorizontal: rw(16),
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: rw(12),
+    paddingVertical: rh(6),
+    borderRadius: rw(16),
     backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: 'transparent',
@@ -487,7 +498,7 @@ const styles = StyleSheet.create({
     borderColor: '#2563EB',
   },
   chipText: {
-    fontSize: 13,
+    fontSize: rf(12),
     fontWeight: '500',
     color: '#475569',
   },
@@ -498,11 +509,13 @@ const styles = StyleSheet.create({
 
   // ── Result count
   resultBar: {
-    paddingHorizontal: 20,
-    paddingVertical: 6,
+    paddingHorizontal: rw(20),
+    paddingVertical: rh(6),
+    backgroundColor: '#F8FAFC',
   },
   resultText: {
-    fontSize: 13,
+    fontSize: rf(12),
+    color: '#64748B',
   },
 
   // ── Loading / empty
@@ -510,10 +523,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: rf(14),
+    color: '#64748B',
+    marginTop: rh(10),
   },
   emptyWrap: {
     flex: 1,
@@ -522,62 +536,90 @@ const styles = StyleSheet.create({
 
   // ── List
   list: {
-    paddingTop: 8,
-    paddingHorizontal: 16,
+    paddingTop: rh(10),
+    paddingHorizontal: rw(16),
   },
   itemWrap: {
-    marginBottom: 10,
+    marginBottom: rh(10),
   },
 
   // ── Row cards (companies / professionals)
   rowCard: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 14,
-    padding: 14,
+    alignItems: 'stretch',
+    borderRadius: rw(14),
+    backgroundColor: '#fff',
     borderWidth: 1,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderColor: '#E2E8F0',
+    overflow: 'hidden',
+    ...Platform.select({
+      ios:     { shadowColor: '#0F172A', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
+      android: { elevation: 2 },
+      web:     { boxShadow: '0 2px 8px rgba(15,23,42,0.06)' },
+    }),
+  },
+  accentBar: {
+    width: rw(4),
+  },
+  rowInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: rw(14),
   },
   rowInfo: {
     flex: 1,
-    gap: 2,
+    marginLeft: rw(10),
   },
   rowTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
   },
   rowTitle: {
-    fontSize: 14,
+    fontSize: rf(14),
     fontWeight: '700',
+    color: '#0F172A',
     flexShrink: 1,
+    marginRight: rw(4),
   },
   rowSub: {
-    fontSize: 13,
+    fontSize: rf(12),
+    color: '#64748B',
+    marginTop: rh(2),
   },
-  locationRow: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    marginTop: rh(3),
   },
   rowMeta: {
-    fontSize: 12,
+    fontSize: rf(11),
+    color: '#94A3B8',
   },
-  ratingWrap: {
+  countPill: {
+    paddingHorizontal: rw(8),
+    paddingVertical: rh(3),
+    borderRadius: rw(8),
+    backgroundColor: '#F1F5F9',
+    marginLeft: rw(8),
+  },
+  countText: {
+    fontSize: rf(11),
+    fontWeight: '600',
+    color: '#475569',
+  },
+  ratingPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: rw(8),
+    paddingVertical: rh(4),
+    borderRadius: rw(8),
     backgroundColor: '#FFFBEB',
+    marginLeft: rw(8),
   },
   ratingText: {
-    fontSize: 12,
+    fontSize: rf(12),
     fontWeight: '700',
+    color: '#0F172A',
   },
 });

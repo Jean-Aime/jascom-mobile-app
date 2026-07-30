@@ -203,7 +203,7 @@ export default function VerifyPhoneScreen() {
           style={[
             s.verifyBtn,
             { borderRadius: isTablet ? 16 : 14, paddingVertical: btnH() * 0.29 },
-          (!loading || success) && s.verifyBtnDisabled,
+            (loading || success) && s.verifyBtnDisabled,
           ]}
           onPress={handleVerify}
           disabled={loading || success}

@@ -22,14 +22,14 @@ export default function ServiceManagementScreen() {
 
   if (isGuest) {
     return (
-      <View className="flex-1 bg-neutral-50">
+      <View style={styles.root}>
         <Header title="My Services" subtitle="Manage your offerings" showActions={false} />
-        <View className="flex-1 items-center justify-center px-5">
+        <View style={styles.guestCenter}>
           <View style={styles.guestIcon}><Wrench size={48} color="#2563EB" strokeWidth={1.5} /></View>
-          <Text variant="h4" weight="bold" className="text-neutral-900 mt-4">Sign in to manage services</Text>
-          <Text variant="body" className="text-neutral-500 text-center mt-2">Create and manage your service offerings after signing in.</Text>
+          <Text variant="h4" weight="bold" style={styles.guestTitle}>Sign in to manage services</Text>
+          <Text variant="body" style={styles.guestSub}>Create and manage your service offerings after signing in.</Text>
           <Pressable onPress={() => { exitGuest(); router.replace('/sign-in'); }} style={styles.signInBtn}>
-            <Text variant="label" weight="semiBold" className="text-white">Sign In</Text>
+            <Text variant="label" weight="semiBold" style={styles.signInBtnText}>Sign In</Text>
           </Pressable>
         </View>
       </View>
@@ -38,7 +38,7 @@ export default function ServiceManagementScreen() {
 
   if (error) {
     return (
-      <View className="flex-1 bg-neutral-50">
+      <View style={styles.root}>
         <Header title="My Services" subtitle="Manage your offerings" showActions />
         <EmptyState icon={<AlertCircle size={56} color="#EF4444" strokeWidth={1.5} />} title="Something went wrong" description="We couldn't load your services." />
       </View>
@@ -54,7 +54,7 @@ export default function ServiceManagementScreen() {
   };
 
   return (
-    <View className="flex-1 bg-neutral-50">
+    <View style={styles.root}>
       <Header title="My Services" subtitle="Manage your offerings" showActions />
 
       {isLoading ? (
@@ -123,8 +123,13 @@ export default function ServiceManagementScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#F8FAFC' },
+  guestCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   guestIcon: { width: 80, height: 80, borderRadius: 24, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' },
+  guestTitle: { color: '#0F172A', marginTop: 16 },
+  guestSub: { color: '#64748B', textAlign: 'center', marginTop: 8 },
   signInBtn: { marginTop: 16, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: '#2563EB' },
+  signInBtnText: { color: '#fff' },
   serviceHeader: { flexDirection: 'row', alignItems: 'flex-start' },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },

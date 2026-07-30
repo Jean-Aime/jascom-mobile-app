@@ -34,7 +34,7 @@ export function useAdminDashboardStats() {
         supabase.from('jobs').select('*', { count: 'exact', head: true }),
         supabase.from('services').select('*', { count: 'exact', head: true }),
         supabase.from('bookings').select('*', { count: 'exact', head: true }),
-        supabase.from('applications').select('*', { count: 'exact', head: true }),
+        supabase.from('job_applications').select('*', { count: 'exact', head: true }),
         supabase.from('messages').select('*', { count: 'exact', head: true }),
         supabase.from('reviews').select('*', { count: 'exact', head: true }),
         supabase.from('user_reports').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
@@ -159,7 +159,7 @@ export function useAdminDeleteUser() {
   return useMutation({
     mutationFn: async (userId: string) => {
       await logAction('user.delete', 'user', userId);
-      const { error } = await supabase.auth.admin.deleteUser(userId);
+      const { error } = await supabase.rpc('admin_delete_user', { target_user_id: userId });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -445,7 +445,7 @@ export function useAdminApplications(filters?: { status?: string; page?: number;
       const from = (page - 1) * pageSize;
       const to = from + pageSize - 1;
 
-      let query = supabase.from('applications').select(`*, job:jobs(*), applicant:profiles!applications_applicant_id_fkey(*)`, { count: 'exact' });
+      let query = supabase.from('job_applications').select(`*, job:jobs(*), applicant:profiles!job_applications_applicant_id_fkey(*)`, { count: 'exact' });
       if (filters?.status && filters.status !== 'all') {
         query = query.eq('status', filters.status);
       }
@@ -766,7 +766,7 @@ export function useAdminAnalytics(period: 'daily' | 'weekly' | 'monthly' = 'dail
         supabase.from('jobs').select('created_at').gte('created_at', since),
         supabase.from('services').select('created_at').gte('created_at', since),
         supabase.from('bookings').select('created_at').gte('created_at', since),
-        supabase.from('applications').select('created_at').gte('created_at', since),
+        supabase.from('job_applications').select('created_at').gte('created_at', since),
       ]);
 
       const bucketBy = (items: { created_at: string }[], bucketSize: number) => {

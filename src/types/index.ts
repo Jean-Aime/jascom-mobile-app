@@ -83,6 +83,7 @@ export interface Profile {
   suspended_reason: string | null;
   suspended_at: string | null;
   suspended_by: string | null;
+  expo_push_token: string | null;
 }
 
 export interface Company {
@@ -116,10 +117,13 @@ export interface Company {
   facebook_url: string | null;
   instagram_url: string | null;
   profile_completion: number;
+  rating: number;
+  review_count: number;
 }
 
 export type JobType = 'full_time' | 'part_time' | 'contract' | 'temporary' | 'internship';
 export type JobStatus = 'draft' | 'open' | 'closed' | 'filled' | 'archived';
+export type WorkMode = 'remote' | 'hybrid' | 'onsite';
 
 export interface Job {
   id: string;
@@ -136,6 +140,7 @@ export interface Job {
   latitude: number | null;
   longitude: number | null;
   is_remote: boolean;
+  work_mode: WorkMode | null;
   status: JobStatus;
   view_count: number;
   application_count: number;
@@ -277,6 +282,8 @@ export interface Notification {
   title: string;
   body: string;
   data: Record<string, unknown> | null;
+  category: string;
+  priority: string;
   is_read: boolean;
   created_at: string;
 }

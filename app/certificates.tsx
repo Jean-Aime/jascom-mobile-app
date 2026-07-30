@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert, Platform, ActivityIndicator, Modal } from 'react-native';
+import { useState, useCallback } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, Platform, ActivityIndicator, Modal, RefreshControl } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Text } from '@/src/components/ui/Text';
@@ -20,13 +20,20 @@ const TEAL = '#0F766E';
 type CertForm = { title: string; issuing_organization: string; issue_date?: string; expiration_date?: string; credential_id?: string };
 
 export default function CertificatesScreen() {
-  const { data: certificates, isLoading, error } = useCertificates();
+  const { data: certificates, isLoading, error, refetch } = useCertificates();
   const saveCertificate   = useSaveCertificate();
   const deleteCertificate = useDeleteCertificate();
 
   const [showForm, setShowForm]     = useState(false);
   const [editingId, setEditingId]   = useState<string | undefined>();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   const { control, handleSubmit, reset, formState: { errors } } = useForm<CertForm>({
     resolver: zodResolver(certificateSchema),
@@ -67,7 +74,11 @@ export default function CertificatesScreen() {
     <View style={s.root}>
       <Header title="Certificates" subtitle="Your certifications & credentials" showActions />
 
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={s.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+      >
 
         {/* Header action */}
         <View style={s.topRow}>

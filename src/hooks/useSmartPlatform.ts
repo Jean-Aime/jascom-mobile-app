@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { supabase } from '@/src/lib/supabase';
 import { useAuthStore } from '@/src/store/authStore';
+import { sendPushNotification } from '@/src/hooks/useSendPushNotification';
 import type {
   UserReport, UserBlock, UserPresence, SavedLocation,
   SearchHistoryEntry, MatchScore, Profile, Job, Service,
@@ -143,6 +145,7 @@ export function calculateServiceMatchScore(service: Partial<Service>, profile: P
 // ---- Reports ----
 
 export function useCreateReport() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: {
@@ -152,7 +155,6 @@ export function useCreateReport() {
       reason: string;
       description?: string;
     }) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { data, error } = await supabase
         .from('user_reports')
@@ -217,10 +219,10 @@ export function useBlockedUsers() {
 }
 
 export function useBlockUser() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (blockedId: string) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { error } = await supabase
         .from('user_blocks')
@@ -234,10 +236,10 @@ export function useBlockUser() {
 }
 
 export function useUnblockUser() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (blockedId: string) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { error } = await supabase
         .from('user_blocks')
@@ -292,9 +294,9 @@ export function usePresence(userId: string | undefined) {
 }
 
 export function useUpdatePresence() {
+  const user = useAuthStore((s) => s.user);
   return useMutation({
     mutationFn: async (isOnline: boolean) => {
-      const user = useAuthStore.getState().user;
       if (!user) return;
       const { error } = await supabase
         .from('user_presence')
@@ -346,6 +348,7 @@ export function useSavedLocations() {
 }
 
 export function useSaveLocation() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: {
@@ -355,7 +358,6 @@ export function useSaveLocation() {
       longitude?: number;
       radius?: number;
     }) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { data, error } = await supabase
         .from('saved_locations')
@@ -417,13 +419,13 @@ export function useSearchHistory(searchType?: string) {
 }
 
 export function useAddSearchHistory() {
+  const user = useAuthStore((s) => s.user);
   return useMutation({
     mutationFn: async (params: {
       query: string;
       searchType: string;
       filters?: Record<string, unknown>;
     }) => {
-      const user = useAuthStore.getState().user;
       if (!user) return;
       await supabase.from('search_history').insert({
         user_id: user.id,
@@ -436,10 +438,10 @@ export function useAddSearchHistory() {
 }
 
 export function useClearSearchHistory() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const user = useAuthStore.getState().user;
       if (!user) return;
       const { error } = await supabase
         .from('search_history')
@@ -457,6 +459,28 @@ export function useClearSearchHistory() {
 
 export function useConversations() {
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`conversations:${user.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'conversations',
+        filter: `participant_a_id=eq.${user.id}`,
+      }, () => queryClient.invalidateQueries({ queryKey: ['conversations', user.id] }))
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'conversations',
+        filter: `participant_b_id=eq.${user.id}`,
+      }, () => queryClient.invalidateQueries({ queryKey: ['conversations', user.id] }))
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user?.id, queryClient]);
+
   return useQuery({
     queryKey: ['conversations', user?.id],
     queryFn: async () => {
@@ -522,12 +546,27 @@ export function useConversations() {
       });
     },
     enabled: !!user,
-    refetchInterval: 15000,
   });
 }
 
 export function useMessages(conversationId: string | undefined) {
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!conversationId || !user) return;
+    const channel = supabase
+      .channel(`messages:${conversationId}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${conversationId}`,
+      }, () => queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }))
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [conversationId, user?.id, queryClient]);
+
   return useQuery({
     queryKey: ['messages', conversationId],
     queryFn: async () => {
@@ -544,19 +583,20 @@ export function useMessages(conversationId: string | undefined) {
       return (data ?? []) as unknown as MessageWithSender[];
     },
     enabled: !!conversationId && !!user,
-    refetchInterval: 5000,
   });
 }
 
 export function useSendMessage() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: {
       conversationId: string;
       body: string;
       attachmentUrl?: string;
+      recipientId?: string;
+      senderName?: string;
     }) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { data: message, error: msgError } = await supabase
         .from('messages')
@@ -578,6 +618,20 @@ export function useSendMessage() {
         })
         .eq('id', params.conversationId);
 
+      // Notify the recipient
+      if (params.recipientId) {
+        const senderName = params.senderName ?? 'Someone';
+        await sendPushNotification({
+          userId:   params.recipientId,
+          title:    `New message from ${senderName}`,
+          body:     params.body.length > 80 ? params.body.slice(0, 77) + '...' : params.body,
+          type:     'new_message',
+          category: 'messages',
+          priority: 'high',
+          data:     { conversation_id: params.conversationId },
+        });
+      }
+
       return message;
     },
     onSuccess: (_data, variables) => {
@@ -588,10 +642,10 @@ export function useSendMessage() {
 }
 
 export function useMarkMessagesRead() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: { conversationId: string; isA: boolean }) => {
-      const user = useAuthStore.getState().user;
       if (!user) return;
       await supabase
         .from('messages')
@@ -618,10 +672,10 @@ export function useMarkMessagesRead() {
 }
 
 export function useStartConversation() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (otherUserId: string): Promise<string> => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
 
       const { data: existing } = await supabase
@@ -669,6 +723,25 @@ export function useDeleteConversation() {
 
 export function useNotifications(category?: string) {
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`notifications:${user.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${user.id}`,
+      }, () => {
+        queryClient.invalidateQueries({ queryKey: ['notifications', user.id] });
+        queryClient.invalidateQueries({ queryKey: ['unread-notifications', user.id] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user?.id, queryClient]);
+
   return useQuery({
     queryKey: ['notifications', user?.id, category],
     queryFn: async () => {
@@ -686,7 +759,6 @@ export function useNotifications(category?: string) {
       return (data ?? []) as NotificationWithCategory[];
     },
     enabled: !!user,
-    refetchInterval: 30000,
   });
 }
 
@@ -707,10 +779,10 @@ export function useMarkNotificationRead() {
 }
 
 export function useMarkAllNotificationsRead() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const user = useAuthStore.getState().user;
       if (!user) return;
       const { error } = await supabase
         .from('notifications')
@@ -742,10 +814,10 @@ export function useDeleteNotification() {
 }
 
 export function useClearAllNotifications() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const user = useAuthStore.getState().user;
       if (!user) return;
       const { error } = await supabase
         .from('notifications')
@@ -774,7 +846,6 @@ export function useUnreadNotificationCount() {
       return count ?? 0;
     },
     enabled: !!user,
-    refetchInterval: 30000,
   });
 }
 

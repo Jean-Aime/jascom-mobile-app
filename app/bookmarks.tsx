@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Platform } from 'react-native';
+import { useState, useCallback } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Platform, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from '@/src/components/ui/Text';
 import { Avatar } from '@/src/components/ui/Avatar';
@@ -15,9 +15,16 @@ type Tab = typeof TABS[number];
 
 export default function BookmarksScreen() {
   const [activeTab, setActiveTab] = useState<Tab>('Jobs');
-  const { data: bookmarkedJobs,      isLoading: jobsLoading,      error: jobsError }      = useBookmarkedJobs();
-  const { data: bookmarkedCompanies, isLoading: companiesLoading, error: companiesError } = useBookmarkedCompanies();
+  const [refreshing, setRefreshing] = useState(false);
+  const { data: bookmarkedJobs,      isLoading: jobsLoading,      error: jobsError,      refetch: refetchJobs      } = useBookmarkedJobs();
+  const { data: bookmarkedCompanies, isLoading: companiesLoading, error: companiesError, refetch: refetchCompanies } = useBookmarkedCompanies();
   const toggleBookmark = useToggleBookmark();
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await (activeTab === 'Jobs' ? refetchJobs() : refetchCompanies());
+    setRefreshing(false);
+  }, [activeTab, refetchJobs, refetchCompanies]);
 
   const isLoading = activeTab === 'Jobs' ? jobsLoading : companiesLoading;
   const error     = activeTab === 'Jobs' ? jobsError   : companiesError;
@@ -44,7 +51,11 @@ export default function BookmarksScreen() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12 }}><ListSkeleton count={3} /></ScrollView>
       ) : activeTab === 'Jobs' ? (
         bookmarkedJobs && bookmarkedJobs.length > 0 ? (
-          <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={s.list}
+            showsVerticalScrollIndicator={false}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+          >
             <Text style={s.sectionCount}>{bookmarkedJobs.length} saved job{bookmarkedJobs.length !== 1 ? 's' : ''}</Text>
             {bookmarkedJobs.map((job) => (
               <View key={job.id} style={s.jobWrap}>
@@ -65,7 +76,11 @@ export default function BookmarksScreen() {
         )
       ) : (
         bookmarkedCompanies && bookmarkedCompanies.length > 0 ? (
-          <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={s.list}
+            showsVerticalScrollIndicator={false}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+          >
             <Text style={s.sectionCount}>{bookmarkedCompanies.length} saved compan{bookmarkedCompanies.length !== 1 ? 'ies' : 'y'}</Text>
             {bookmarkedCompanies.map((company) => (
               <Pressable key={company.id} style={({ pressed }) => [s.companyCard, pressed && s.cardPressed]} onPress={() => router.push(`/company/${company.id}`)}>

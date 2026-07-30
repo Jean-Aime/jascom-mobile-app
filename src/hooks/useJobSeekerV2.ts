@@ -79,12 +79,6 @@ export function useProfileStrength() {
 
       score = Math.min(score, 100);
 
-      // Persist score back to DB (fire-and-forget — never blocks the UI)
-      void supabase
-        .from('profiles')
-        .update({ profile_strength: score })
-        .eq('id', user.id);
-
       const requirements: ProfileRequirement[] = [
         {
           key: 'email_verified',

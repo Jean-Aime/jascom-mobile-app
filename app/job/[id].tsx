@@ -19,7 +19,7 @@ import { useProfileStrength } from '@/src/hooks/useJobSeekerV2';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
 import { ReportModal } from '@/src/components/feedback/ReportModal';
 import { ListSkeleton } from '@/src/components/feedback/Skeletons';
-import { Share, Alert as RNAlert } from 'react-native';
+import { Share } from 'react-native';
 
 export default function JobDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -314,7 +314,7 @@ export default function JobDetailsScreen() {
             </View>
           </Pressable>
         ) : (
-          <Button variant="primary" size="lg" className="flex-1" loading={applyToJob.isPending} onPress={handleOpenApplyModal}>
+          <Button variant="primary" size="lg" style={{ flex: 1 }} loading={applyToJob.isPending} onPress={handleOpenApplyModal}>
             <Text variant="label" weight="semiBold" className="text-white">Apply Now</Text>
           </Button>
         )}
@@ -355,7 +355,7 @@ export default function JobDetailsScreen() {
               style={{ minHeight: 140 }}
             />
 
-            <Button variant="primary" size="lg" className="w-full mt-4" loading={applyToJob.isPending} onPress={handleApply}>
+            <Button variant="primary" size="lg" style={{ width: '100%', marginTop: 8 }} loading={applyToJob.isPending} onPress={handleApply}>
               <Text variant="label" weight="semiBold" className="text-white">Submit Application</Text>
             </Button>
           </View>

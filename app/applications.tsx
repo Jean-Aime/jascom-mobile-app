@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, Alert, Platform } from 'react-native';
+import { useState, useCallback } from 'react';
+import { View, ScrollView, StyleSheet, Pressable, Alert, Platform, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
 import { Text } from '@/src/components/ui/Text';
 import { Avatar } from '@/src/components/ui/Avatar';
@@ -25,8 +25,15 @@ type Tab = typeof TABS[number];
 
 export default function ApplicationsScreen() {
   const [activeTab, setActiveTab] = useState<Tab>('All');
-  const { data: applications, isLoading, error } = useMyApplications();
+  const [refreshing, setRefreshing] = useState(false);
+  const { data: applications, isLoading, error, refetch } = useMyApplications();
   const withdrawApplication = useWithdrawApplication();
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   const filtered = (applications ?? []).filter((a) => {
     if (activeTab === 'Active')     return ['submitted', 'reviewed', 'shortlisted'].includes(a.status);
@@ -68,7 +75,11 @@ export default function ApplicationsScreen() {
       {isLoading ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12 }}><ListSkeleton count={3} /></ScrollView>
       ) : filtered.length > 0 ? (
-        <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={s.list}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+        >
           {filtered.map((app) => {
             const cfg = STATUS_CONFIG[app.status] ?? STATUS_CONFIG.submitted;
             const job = app.job;
@@ -127,11 +138,16 @@ export default function ApplicationsScreen() {
           })}
         </ScrollView>
       ) : (
-        <EmptyState
-          icon={<Briefcase size={56} color="#2563EB" strokeWidth={1.5} />}
-          title={activeTab === 'All' ? 'No applications yet' : `No ${activeTab.toLowerCase()} applications`}
-          description="Browse jobs and apply to see your applications tracked here."
-        />
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563EB" colors={['#2563EB']} />}
+        >
+          <EmptyState
+            icon={<Briefcase size={56} color="#2563EB" strokeWidth={1.5} />}
+            title={activeTab === 'All' ? 'No applications yet' : `No ${activeTab.toLowerCase()} applications`}
+            description="Browse jobs and apply to see your applications tracked here."
+          />
+        </ScrollView>
       )}
     </View>
   );

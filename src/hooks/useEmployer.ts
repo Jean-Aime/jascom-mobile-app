@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import * as FileSystem from 'expo-file-system';
 import { supabase } from '@/src/lib/supabase';
 import { useAuthStore } from '@/src/store/authStore';
+import { sendPushNotification } from '@/src/hooks/useSendPushNotification';
 import type {
   Company, Job, JobApplication, JobApplicationWithApplicant, Interview,
   CompanyVerificationDoc, CandidateBookmark, Profile, EmployerDashboardStats,
@@ -67,6 +69,54 @@ export function useUpdateCompany() {
   });
 }
 
+export function useUploadCompanyLogo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { companyId: string; uri: string; fileName: string; mimeType: string }) => {
+      const filePath = `${params.companyId}/logo_${Date.now()}_${params.fileName}`;
+      const file = new FileSystem.File(params.uri);
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, bytes, { contentType: params.mimeType, upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      const { error: updateError } = await supabase
+        .from('companies')
+        .update({ logo_url: publicUrl })
+        .eq('id', params.companyId);
+      if (updateError) throw updateError;
+      return publicUrl;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-company'] }),
+  });
+}
+
+export function useUploadCompanyCover() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { companyId: string; uri: string; fileName: string; mimeType: string }) => {
+      const filePath = `${params.companyId}/cover_${Date.now()}_${params.fileName}`;
+      const file = new FileSystem.File(params.uri);
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
+      const { error: uploadError } = await supabase.storage
+        .from('covers')
+        .upload(filePath, bytes, { contentType: params.mimeType, upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage.from('covers').getPublicUrl(filePath);
+      const { error: updateError } = await supabase
+        .from('companies')
+        .update({ cover_photo_url: publicUrl })
+        .eq('id', params.companyId);
+      if (updateError) throw updateError;
+      return publicUrl;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-company'] }),
+  });
+}
+
 // ---- Company Verification Docs ----
 
 export function useVerificationDocs(companyId: string | undefined) {
@@ -89,21 +139,40 @@ export function useVerificationDocs(companyId: string | undefined) {
 export function useUploadVerificationDoc() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { companyId: string; docType: string; fileUrl: string }) => {
+    mutationFn: async (params: { companyId: string; docType: string; uri: string; fileName: string; mimeType: string }) => {
+      const filePath = `companies/${params.companyId}/${params.docType}_${Date.now()}_${params.fileName}`;
+      const file = new FileSystem.File(params.uri);
+      const arrayBuffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuffer);
+      const { error: uploadError } = await supabase.storage
+        .from('documents')
+        .upload(filePath, bytes, { contentType: params.mimeType, upsert: false });
+      if (uploadError) throw uploadError;
+      // Store the storage path — generate signed URL on read
       const { data, error } = await supabase
         .from('company_verification_docs')
         .insert({
           company_id: params.companyId,
-          doc_type: params.docType,
-          file_url: params.fileUrl,
+          doc_type:   params.docType,
+          file_url:   filePath,
         })
         .select()
         .single();
       if (error) throw error;
       return data as CompanyVerificationDoc;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['verification-docs'] });
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['verification-docs'] }),
+  });
+}
+
+export function useVerificationDocSignedUrl() {
+  return useMutation({
+    mutationFn: async (filePath: string) => {
+      const { data, error } = await supabase.storage
+        .from('documents')
+        .createSignedUrl(filePath, 60 * 60); // 1 hour
+      if (error) throw error;
+      return data.signedUrl;
     },
   });
 }
@@ -296,12 +365,35 @@ export function useAllApplicants() {
 export function useUpdateApplicationStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { applicationId: string; status: string }) => {
+    mutationFn: async (params: { applicationId: string; status: string; jobTitle?: string; applicantId?: string }) => {
       const { error } = await supabase
         .from('job_applications')
         .update({ status: params.status })
         .eq('id', params.applicationId);
       if (error) throw error;
+
+      // Notify the candidate about their application status change
+      if (params.applicantId) {
+        const statusMessages: Record<string, { title: string; body: string; priority: 'normal' | 'high' }> = {
+          reviewed:    { title: 'Application Under Review', body: `Your application for ${params.jobTitle ?? 'a job'} is being reviewed.`, priority: 'normal' },
+          shortlisted: { title: 'You Have Been Shortlisted! 🎉', body: `Great news! You've been shortlisted for ${params.jobTitle ?? 'a job'}.`, priority: 'high' },
+          interview:   { title: 'Interview Invitation 📅', body: `You have been invited to interview for ${params.jobTitle ?? 'a job'}.`, priority: 'high' },
+          offered:     { title: 'Job Offer Received! 🎊', body: `Congratulations! You have received a job offer for ${params.jobTitle ?? 'a position'}.`, priority: 'high' },
+          rejected:    { title: 'Application Update', body: `Your application for ${params.jobTitle ?? 'a job'} has been reviewed.`, priority: 'normal' },
+        };
+        const msg = statusMessages[params.status];
+        if (msg) {
+          await sendPushNotification({
+            userId:   params.applicantId,
+            title:    msg.title,
+            body:     msg.body,
+            type:     'application_status',
+            category: 'jobs',
+            priority: msg.priority,
+            data:     { application_id: params.applicationId, status: params.status },
+          });
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['job-applicants'] });
@@ -334,6 +426,7 @@ export function useInterviews() {
 }
 
 export function useScheduleInterview() {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (params: {
@@ -344,29 +437,48 @@ export function useScheduleInterview() {
       interviewType: string;
       meetingLink?: string;
       notes?: string;
+      jobTitle?: string;
     }) => {
-      const user = useAuthStore.getState().user;
       if (!user) throw new Error('Not authenticated');
       const { data, error } = await supabase
         .from('interviews')
         .insert({
-          application_id: params.applicationId,
-          employer_id: user.id,
-          candidate_id: params.candidateId,
-          scheduled_date: params.scheduledDate,
-          scheduled_time: params.scheduledTime,
-          interview_type: params.interviewType,
-          meeting_link: params.meetingLink ?? null,
-          notes: params.notes ?? null,
+          application_id:  params.applicationId,
+          employer_id:     user.id,
+          candidate_id:    params.candidateId,
+          scheduled_date:  params.scheduledDate,
+          scheduled_time:  params.scheduledTime,
+          interview_type:  params.interviewType,
+          meeting_link:    params.meetingLink ?? null,
+          notes:           params.notes ?? null,
         })
         .select()
         .single();
       if (error) throw error;
+
       // Update application status to interview
       await supabase
         .from('job_applications')
         .update({ status: 'interview' })
         .eq('id', params.applicationId);
+
+      // Notify the candidate
+      await sendPushNotification({
+        userId:   params.candidateId,
+        title:    'Interview Scheduled 📅',
+        body:     `Your interview for ${params.jobTitle ?? 'a job'} is on ${params.scheduledDate} at ${params.scheduledTime}.`,
+        type:     'interview_scheduled',
+        category: 'jobs',
+        priority: 'high',
+        data:     {
+          interview_id:   data.id,
+          application_id: params.applicationId,
+          scheduled_date: params.scheduledDate,
+          scheduled_time: params.scheduledTime,
+          meeting_link:   params.meetingLink ?? null,
+        },
+      });
+
       return data as Interview;
     },
     onSuccess: () => {
@@ -475,38 +587,32 @@ export function useEmployerDashboard() {
     queryFn: async () => {
       if (!user) return null;
 
-      // Fetch all jobs for this employer via company_id
       const companyId = company?.id;
-      const { data: jobs } = companyId ? await supabase
-        .from('jobs')
-        .select('id, status, view_count, application_count')
-        .eq('company_id', companyId) : { data: [] };
 
-      const jobList = (jobs ?? []) as Pick<Job, 'id' | 'status' | 'view_count' | 'application_count'>[];
+      // Round 1: jobs + interviews are independent — run in parallel
+      const [jobsResult, interviewsResult] = await Promise.all([
+        companyId
+          ? supabase.from('jobs').select('id, status, view_count, application_count').eq('company_id', companyId)
+          : Promise.resolve({ data: [] }),
+        supabase.from('interviews').select('id').eq('employer_id', user.id).eq('status', 'scheduled'),
+      ]);
+
+      const jobList = ((jobsResult.data ?? []) as Pick<Job, 'id' | 'status' | 'view_count' | 'application_count'>[]);
       const activeJobs = jobList.filter((j) => j.status === 'open').length;
-      const draftJobs = jobList.filter((j) => j.status === 'draft').length;
+      const draftJobs  = jobList.filter((j) => j.status === 'draft').length;
       const closedJobs = jobList.filter((j) => j.status === 'closed' || j.status === 'filled').length;
       const totalViews = jobList.reduce((sum, j) => sum + (j.view_count ?? 0), 0);
+      const interviewsScheduled = (interviewsResult.data ?? []).length;
 
-      // Fetch applications via job IDs
+      // Round 2: applications depend on job IDs from round 1
       const jobIds = jobList.map((j) => j.id);
-      const { data: applications } = jobIds.length > 0 ? await supabase
-        .from('job_applications')
-        .select('id, status')
-        .in('job_id', jobIds) : { data: [] };
+      const { data: applications } = jobIds.length > 0
+        ? await supabase.from('job_applications').select('id, status').in('job_id', jobIds)
+        : { data: [] };
 
       const appList = (applications ?? []) as Pick<JobApplication, 'id' | 'status'>[];
       const totalApplicants = appList.length;
       const hiresMade = appList.filter((a) => a.status === 'offered').length;
-
-      // Fetch interviews
-      const { data: interviews } = await supabase
-        .from('interviews')
-        .select('id')
-        .eq('employer_id', user.id)
-        .eq('status', 'scheduled');
-
-      const interviewsScheduled = (interviews ?? []).length;
       const hiringRate = totalApplicants > 0 ? Math.round((hiresMade / totalApplicants) * 100) : 0;
 
       const stats: EmployerDashboardStats = {

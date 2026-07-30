@@ -8,8 +8,15 @@
     "scheme": "jacomconnect",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#2563EB"
+    },
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.jacomconnect.app",
+      "buildNumber": "1",
       "infoPlist": {
         "NSCameraUsageDescription": "JACOM CONNECT uses your camera to take a profile photo.",
         "NSPhotoLibraryUsageDescription": "JACOM CONNECT accesses your photo library to set a profile picture.",
@@ -29,7 +36,10 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.INTERNET",
-        "android.permission.ACCESS_NETWORK_STATE"
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -62,7 +72,15 @@
           "iCloudContainerEnvironment": "Production"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#2563EB",
+          "sounds": []
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

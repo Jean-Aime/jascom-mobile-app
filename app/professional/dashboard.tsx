@@ -20,14 +20,14 @@ export default function ProfessionalDashboardScreen() {
 
   if (isGuest) {
     return (
-      <View className="flex-1 bg-neutral-50">
+      <View style={styles.root}>
         <Header title="Dashboard" subtitle="Professional overview" showActions={false} />
-        <View className="flex-1 items-center justify-center px-5">
+        <View style={styles.guestCenter}>
           <View style={styles.guestIcon}><Wrench size={48} color="#2563EB" strokeWidth={1.5} /></View>
-          <Text variant="h4" weight="bold" className="text-neutral-900 mt-4">Sign in to access your dashboard</Text>
-          <Text variant="body" className="text-neutral-500 text-center mt-2">Manage your services, bookings, and professional profile.</Text>
+          <Text variant="h4" weight="bold" style={styles.guestTitle}>Sign in to access your dashboard</Text>
+          <Text variant="body" style={styles.guestSub}>Manage your services, bookings, and professional profile.</Text>
           <Pressable onPress={() => { exitGuest(); router.replace('/sign-in'); }} style={styles.signInBtn}>
-            <Text variant="label" weight="semiBold" className="text-white">Sign In</Text>
+            <Text variant="label" weight="semiBold" style={styles.signInBtnText}>Sign In</Text>
           </Pressable>
         </View>
       </View>
@@ -36,7 +36,7 @@ export default function ProfessionalDashboardScreen() {
 
   if (error) {
     return (
-      <View className="flex-1 bg-neutral-50">
+      <View style={styles.root}>
         <Header title="Dashboard" subtitle="Professional overview" showActions />
         <EmptyState icon={<AlertCircle size={56} color="#EF4444" strokeWidth={1.5} />} title="Something went wrong" description="We couldn't load your dashboard." />
       </View>
@@ -53,7 +53,7 @@ export default function ProfessionalDashboardScreen() {
   const pendingBookings = (bookings ?? []).filter((b) => b.status === 'pending').slice(0, 5);
 
   return (
-    <View className="flex-1 bg-neutral-50">
+    <View style={styles.root}>
       <Header title="Dashboard" subtitle={profile?.professional_title ?? 'Professional'} showAvatar avatarName={profile?.full_name ?? 'User'} avatarUri={profile?.avatar_url} />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
@@ -194,8 +194,13 @@ export default function ProfessionalDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#F8FAFC' },
+  guestCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   guestIcon: { width: 80, height: 80, borderRadius: 24, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center' },
+  guestTitle: { color: '#0F172A', marginTop: 16 },
+  guestSub: { color: '#64748B', textAlign: 'center', marginTop: 8 },
   signInBtn: { marginTop: 16, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: '#2563EB' },
+  signInBtnText: { color: '#fff' },
   completionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   progressBar: { height: 6, backgroundColor: '#E2E8F0', borderRadius: 3, marginTop: 6, overflow: 'hidden' },
   progressFill: { height: '100%', backgroundColor: '#2563EB', borderRadius: 3 },

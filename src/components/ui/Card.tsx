@@ -4,11 +4,12 @@ import { View, StyleSheet, type ViewProps, Platform } from 'react-native';
 interface CardProps extends ViewProps {
   children: ReactNode;
   padded?: boolean;
+  className?: string;
 }
 
-export function Card({ children, padded = true, style, ...props }: CardProps) {
+export function Card({ children, padded = true, style, className, ...props }: CardProps) {
   return (
-    <View style={[s.card, padded && s.padded, style]} {...props}>
+    <View className={className} style={[s.card, padded && s.padded, style]} {...props}>
       {children}
     </View>
   );

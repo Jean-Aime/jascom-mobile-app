@@ -71,10 +71,10 @@ export default function ChatScreen() {
           <Pressable onPress={() => router.back()} hitSlop={8}><ArrowLeft size={24} color="#0F172A" strokeWidth={2} /></Pressable>
         </View>
         <View style={styles.guestWrap}>
-          <Text variant="h4" weight="bold" className="text-neutral-900">Sign in to chat</Text>
-          <Text variant="body" className="text-neutral-500 text-center mt-2">Messaging requires an account. Sign in to start chatting.</Text>
+          <Text style={styles.guestTitle}>Sign in to chat</Text>
+          <Text style={styles.guestSub}>Messaging requires an account. Sign in to start chatting.</Text>
           <Pressable onPress={() => { exitGuest(); router.replace('/sign-in'); }} style={styles.signInBtn}>
-            <Text variant="label" weight="semiBold" className="text-white">Sign In</Text>
+            <Text style={styles.signInBtnText}>Sign In</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -88,8 +88,8 @@ export default function ChatScreen() {
           <Pressable onPress={() => router.back()} hitSlop={8}><ArrowLeft size={24} color="#0F172A" strokeWidth={2} /></Pressable>
         </View>
         <View style={styles.errorWrap}>
-          <Text variant="h4" weight="bold" className="text-neutral-900">Conversation not found</Text>
-          <Text variant="body" className="text-neutral-500 mt-2">This conversation may have been deleted.</Text>
+          <Text style={styles.errorTitle}>Conversation not found</Text>
+          <Text style={styles.errorSub}>This conversation may have been deleted.</Text>
         </View>
       </SafeAreaView>
     );
@@ -104,7 +104,7 @@ export default function ChatScreen() {
         <Pressable onPress={() => router.back()} hitSlop={8}><ArrowLeft size={24} color="#0F172A" strokeWidth={2} /></Pressable>
         <Avatar name={displayName} uri={avatarUri} size={40} />
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text variant="label" weight="semiBold" className="text-neutral-900">{displayName}</Text>
+          <Text style={styles.headerName}>{displayName}</Text>
           <OnlineStatus presence={presence ?? null} />
         </View>
         <Pressable hitSlop={8} onPress={() => { if (otherParticipant?.phone) { Linking.openURL(`tel:${otherParticipant.phone}`).catch(() => {}); } }}><Phone size={20} color="#475569" strokeWidth={2} /></Pressable>
@@ -119,11 +119,11 @@ export default function ChatScreen() {
         <View style={styles.menuDropdown}>
           <Pressable onPress={() => { setShowReport(true); setShowMenu(false); }} style={styles.menuItem}>
             <Flag size={16} color="#EF4444" strokeWidth={2} />
-            <Text variant="label" className="text-danger-500 ml-3">Report User</Text>
+            <Text style={styles.menuItemText}>Report User</Text>
           </Pressable>
           <Pressable onPress={handleDelete} style={[styles.menuItem, { borderBottomWidth: 0 }]}>
             <Trash2 size={16} color="#EF4444" strokeWidth={2} />
-            <Text variant="label" className="text-danger-500 ml-3">Delete Conversation</Text>
+            <Text style={styles.menuItemText}>Delete Conversation</Text>
           </Pressable>
         </View>
       ) : null}
@@ -132,7 +132,7 @@ export default function ChatScreen() {
         <ScrollView ref={scrollViewRef} contentContainerStyle={{ padding: 20, paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
           {(messages ?? []).length === 0 ? (
             <View style={styles.emptyChat}>
-              <Text variant="body" className="text-neutral-400 text-center">No messages yet. Say hello!</Text>
+              <Text style={styles.emptyChatText}>No messages yet. Say hello!</Text>
             </View>
           ) : null}
           {(messages ?? []).map((msg) => {
@@ -140,10 +140,10 @@ export default function ChatScreen() {
             return (
               <View key={msg.id} style={[styles.msgBubble, isMe ? styles.msgMe : styles.msgThem]}>
                 <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
-                  <Text variant="body" className={isMe ? 'text-white' : 'text-neutral-900'}>{msg.body}</Text>
+                  <Text style={isMe ? styles.msgTextMe : styles.msgTextThem}>{msg.body}</Text>
                 </View>
                 <View style={[styles.msgMeta, isMe && { alignSelf: 'flex-end' }]}>
-                  <Text variant="caption" className="text-neutral-300">
+                  <Text style={styles.msgTime}>
                     {new Date(msg.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                   </Text>
                   {isMe ? (
@@ -205,8 +205,19 @@ const styles = StyleSheet.create({
   textInput: { flex: 1, minHeight: 40, maxHeight: 100, borderRadius: 20, backgroundColor: '#F1F5F9', paddingHorizontal: 16, paddingVertical: 10, fontSize: 16, color: '#0F172A' },
   sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: '#CBD5E1' },
-  errorWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  guestWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
-  signInBtn: { marginTop: 16, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: '#2563EB' },
-  emptyChat: { paddingVertical: 60 },
+  errorWrap:    { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  errorTitle:   { fontSize: 18, fontWeight: '700', color: '#0F172A' },
+  errorSub:     { fontSize: 14, color: '#64748B', marginTop: 8, textAlign: 'center' },
+  guestWrap:    { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  guestTitle:   { fontSize: 18, fontWeight: '700', color: '#0F172A' },
+  guestSub:     { fontSize: 14, color: '#64748B', textAlign: 'center', marginTop: 8 },
+  signInBtn:    { marginTop: 16, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: '#2563EB' },
+  signInBtnText:{ fontSize: 14, fontWeight: '700', color: '#fff' },
+  headerName:   { fontSize: 14, fontWeight: '600', color: '#0F172A' },
+  menuItemText: { fontSize: 13, fontWeight: '600', color: '#EF4444', marginLeft: 12 },
+  emptyChat:    { paddingVertical: 60 },
+  emptyChatText:{ fontSize: 14, color: '#94A3B8', textAlign: 'center' },
+  msgTextMe:    { fontSize: 15, color: '#fff', lineHeight: 22 },
+  msgTextThem:  { fontSize: 15, color: '#0F172A', lineHeight: 22 },
+  msgTime:      { fontSize: 11, color: '#CBD5E1' },
 });
