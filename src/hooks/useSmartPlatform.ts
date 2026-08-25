@@ -521,7 +521,7 @@ export function useConversations() {
           .from('user_presence')
           .select('*')
           .in('user_id', otherUserIds);
-        (presence ?? []).forEach((p) => {
+        (presence ?? []).forEach((p: any) => {
           presenceMap[p.user_id] = p as UserPresence;
         });
       }

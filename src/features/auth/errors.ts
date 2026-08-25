@@ -2,7 +2,12 @@
  * Maps Supabase auth error messages to user-friendly messages.
  */
 export function getAuthErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message: unknown }).message)
+        : String(error);
 
   if (message.includes('Invalid login credentials')) {
     return 'Invalid email or password. Please try again.';

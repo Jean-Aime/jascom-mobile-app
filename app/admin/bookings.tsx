@@ -35,7 +35,7 @@ export default function AdminBookingsScreen() {
         <View style={styles.loadingWrap}><Text variant="body" className="text-neutral-400">Loading...</Text></View>
       ) : data && data.bookings.length > 0 ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-          {data.bookings.map((booking) => {
+          {data.bookings.map((booking: any) => {
             const service = booking.service;
             const provider = booking.provider;
             const customer = booking.customer;

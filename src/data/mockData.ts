@@ -82,6 +82,7 @@ export const mockProfiles: Profile[] = [
     suspended_reason: null,
     suspended_at: null,
     suspended_by: null,
+    expo_push_token: null,
   },
   {
     id: 'u2',
@@ -155,6 +156,7 @@ export const mockProfiles: Profile[] = [
     suspended_reason: null,
     suspended_at: null,
     suspended_by: null,
+    expo_push_token: null,
   },
   {
     id: 'u3',
@@ -228,6 +230,7 @@ export const mockProfiles: Profile[] = [
     suspended_reason: null,
     suspended_at: null,
     suspended_by: null,
+    expo_push_token: null,
   },
   {
     id: 'u4',
@@ -301,6 +304,7 @@ export const mockProfiles: Profile[] = [
     suspended_reason: null,
     suspended_at: null,
     suspended_by: null,
+    expo_push_token: null,
   },
 ];
 
@@ -336,6 +340,8 @@ export const mockCompanies: Company[] = [
     facebook_url: null,
     instagram_url: null,
     profile_completion: 85,
+    rating: 0,
+    review_count: 0,
   },
   {
     id: 'c2',
@@ -368,6 +374,8 @@ export const mockCompanies: Company[] = [
     facebook_url: 'https://facebook.com/greenbuild',
     instagram_url: null,
     profile_completion: 70,
+    rating: 0,
+    review_count: 0,
   },
 ];
 
@@ -376,6 +384,7 @@ export const mockJobs: Job[] = [
     id: 'j1',
     company_id: 'c1',
     title: 'Senior React Native Developer',
+    work_mode: 'remote',
     description: 'We are looking for a senior React Native developer to lead our mobile team. You will architect and build features used by millions of users, mentor junior developers, and work closely with product and design teams.',
     requirements: ['5+ years React Native', 'TypeScript expertise', 'Experience with Expo', 'CI/CD pipelines', 'Team leadership'],
     skills: ['React Native', 'TypeScript', 'Expo', 'Redux', 'REST APIs'],
@@ -405,6 +414,7 @@ export const mockJobs: Job[] = [
     id: 'j2',
     company_id: 'c1',
     title: 'Product Designer',
+    work_mode: 'remote',
     description: 'Join our design team to create beautiful, intuitive interfaces for our SaaS platform. You will own the design system and work on cross-functional teams.',
     requirements: ['4+ years product design', 'Figma proficiency', 'Design systems experience', 'User research'],
     skills: ['Figma', 'Design Systems', 'User Research', 'Prototyping', 'UI/UX'],
@@ -434,6 +444,7 @@ export const mockJobs: Job[] = [
     id: 'j3',
     company_id: 'c2',
     title: 'Construction Project Manager',
+    work_mode: 'onsite',
     description: 'Lead commercial construction projects from groundbreaking to handover. Manage budgets, timelines, subcontractor coordination, and safety compliance.',
     requirements: ['7+ years construction management', 'PMP or equivalent', 'OSHA 30 certified', 'Budget management'],
     skills: ['Project Management', 'Construction', 'Budgeting', 'Safety Compliance', 'Scheduling'],
@@ -463,6 +474,7 @@ export const mockJobs: Job[] = [
     id: 'j4',
     company_id: 'c2',
     title: 'Electrician Apprentice',
+    work_mode: 'onsite',
     description: 'Entry-level position for aspiring electricians. Learn from master electricians while working on real residential and commercial projects. Paid training provided.',
     requirements: ['High school diploma', 'Valid driver license', 'Physical fitness', 'Willingness to learn'],
     skills: ['Electrical', 'Hand Tools', 'Safety', 'Wiring'],
@@ -646,10 +658,10 @@ export const mockMessages: Message[] = [
 ];
 
 export const mockNotifications: Notification[] = [
-  { id: 'n1', user_id: 'u2', type: 'job_application', title: 'Application Update', body: 'Your application for Senior React Native Developer at TechFlow has been shortlisted.', data: { jobId: 'j1' }, is_read: false, created_at: '2025-07-22T16:00:00Z' },
-  { id: 'n2', user_id: 'u2', type: 'message', title: 'New Message', body: 'Sarah Johnson sent you a quote for your electrical panel upgrade.', data: { conversationId: 'conv1' }, is_read: false, created_at: '2025-07-22T15:30:00Z' },
-  { id: 'n3', user_id: 'u2', type: 'job_match', title: 'New Job Match', body: 'A new job matching your skills was posted nearby. 94% match score.', data: { jobId: 'j2' }, is_read: true, created_at: '2025-07-21T08:00:00Z' },
-  { id: 'n4', user_id: 'u2', type: 'booking', title: 'Booking Confirmed', body: 'Emily Rodriguez confirmed your plumbing service booking for July 25.', data: { bookingId: 'b1' }, is_read: true, created_at: '2025-07-20T14:00:00Z' },
+  { id: 'n1', user_id: 'u2', type: 'job_application', title: 'Application Update', body: 'Your application for Senior React Native Developer at TechFlow has been shortlisted.', data: { jobId: 'j1' }, category: 'jobs', priority: 'normal', is_read: false, created_at: '2025-07-22T16:00:00Z' },
+  { id: 'n2', user_id: 'u2', type: 'message', title: 'New Message', body: 'Sarah Johnson sent you a quote for your electrical panel upgrade.', data: { conversationId: 'conv1' }, category: 'messages', priority: 'normal', is_read: false, created_at: '2025-07-22T15:30:00Z' },
+  { id: 'n3', user_id: 'u2', type: 'job_match', title: 'New Job Match', body: 'A new job matching your skills was posted nearby. 94% match score.', data: { jobId: 'j2' }, category: 'jobs', priority: 'high', is_read: true, created_at: '2025-07-21T08:00:00Z' },
+  { id: 'n4', user_id: 'u2', type: 'booking', title: 'Booking Confirmed', body: 'Emily Rodriguez confirmed your plumbing service booking for July 25.', data: { bookingId: 'b1' }, category: 'bookings', priority: 'normal', is_read: true, created_at: '2025-07-20T14:00:00Z' },
 ];
 
 export function getProfileById(id: string): Profile | undefined {

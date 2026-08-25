@@ -224,6 +224,18 @@ function PersonalSection({ onSaved }: { onSaved: () => void }) {
   const [apiError,    setApiError]    = useState('');
   const [saved,       setSaved]       = useState(false);
 
+  // Sync state when profile loads asynchronously
+  useEffect(() => {
+    if (profile) {
+      setFirstName(profile.first_name ?? '');
+      setLastName(profile.last_name ?? '');
+      setDob(profile.date_of_birth ? profile.date_of_birth.slice(0, 7) : '');
+      setGender(profile.gender ?? '');
+      setNationality(profile.nationality ?? '');
+      setBio(profile.bio ?? '');
+    }
+  }, [profile?.id]); // Only sync once per profile load
+
   const validate = useCallback((): boolean => {
     const next: PersonalErrors = {};
     if (!firstName.trim()) next.firstName = 'First name is required.';
@@ -771,6 +783,18 @@ function PortfolioSection({ onSaved }: { onSaved: () => void }) {
   const [apiError,         setApiError]         = useState('');
   const [saved,            setSaved]            = useState(false);
 
+  // Sync state when profile loads asynchronously
+  useEffect(() => {
+    if (profile) {
+      setPortfolioWebsite(profile.portfolio_website ?? '');
+      setGithubUrl(profile.github_url ?? '');
+      setLinkedinUrl(profile.linkedin_url ?? '');
+      setBehanceUrl(profile.behance_url ?? '');
+      setDribbbleUrl(profile.dribbble_url ?? '');
+      setPersonalWebsite(profile.personal_website ?? '');
+    }
+  }, [profile?.id]);
+
   const validate = useCallback((): boolean => {
     const next: PortfolioErrors = {
       portfolio_website: validateUrl(portfolioWebsite),
@@ -1033,6 +1057,14 @@ function DocumentsSection({ onSaved }: { onSaved: () => void }) {
   const [cvName,      setCvName]      = useState<string | null>(
     profile?.cv_url ? decodeURIComponent(profile.cv_url.split('/').pop() ?? 'CV uploaded') : null
   );
+
+  // Sync state when profile loads asynchronously
+  useEffect(() => {
+    if (profile) {
+      setAvatarUri(profile.avatar_url ?? null);
+      setCvName(profile.cv_url ? decodeURIComponent(profile.cv_url.split('/').pop() ?? 'CV uploaded') : null);
+    }
+  }, [profile?.id]);
   const [avatarError, setAvatarError] = useState('');
   const [cvError,     setCvError]     = useState('');
 
@@ -1714,6 +1746,16 @@ function ProfessionalSection({ onSaved }: { onSaved: () => void }) {
   const [apiError,  setApiError]  = useState('');
   const [saved,     setSaved]     = useState(false);
 
+  // Sync state when profile loads asynchronously
+  useEffect(() => {
+    if (profile) {
+      setHeadline(profile.professional_title ?? '');
+      setSummary(profile.professional_summary ?? '');
+      setYearsExp(profile.years_of_experience != null ? String(profile.years_of_experience) : '');
+      setEmpStatus(profile.employment_status ?? '');
+    }
+  }, [profile?.id]);
+
   const summaryLen   = summary.length;
   const summaryMet   = summaryLen >= 50;
   const summaryColor = summaryMet ? '#22C55E' : summaryLen > 0 ? '#F59E0B' : '#94A3B8';
@@ -1840,6 +1882,18 @@ function AddressSection({ onSaved }: { onSaved: () => void }) {
   const [errors,    setErrors]    = useState<AddressErrors>({});
   const [apiError,  setApiError]  = useState('');
   const [saved,     setSaved]     = useState(false);
+
+  // Sync state when profile loads asynchronously
+  useEffect(() => {
+    if (profile) {
+      setCountry(profile.country ?? '');
+      setProvince(profile.province ?? '');
+      setDistrict(profile.district ?? '');
+      setSector(profile.sector ?? '');
+      setAddress(profile.address ?? '');
+      setLocation(profile.location ?? '');
+    }
+  }, [profile?.id]);
 
   const validate = useCallback((): boolean => {
     const next: AddressErrors = {};

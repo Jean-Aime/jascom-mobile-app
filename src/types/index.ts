@@ -282,7 +282,7 @@ export interface Notification {
   title: string;
   body: string;
   data: Record<string, unknown> | null;
-  category: string;
+  category: string | null;
   priority: string;
   is_read: boolean;
   created_at: string;
@@ -585,10 +585,7 @@ export interface MessageWithSender extends Message {
   sender: Profile | null;
 }
 
-export interface NotificationWithCategory extends Notification {
-  category: string | null;
-  priority: string;
-}
+export interface NotificationWithCategory extends Notification {}
 
 // ---- Phase 8: Admin Platform Types ----
 

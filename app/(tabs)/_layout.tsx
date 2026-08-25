@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { Home, Briefcase, Wrench, MessageCircle, User, MapPin, Lock } from 'lucide-react-native';
 import { Platform, View } from 'react-native';
 import { useAuthStore } from '@/src/store/authStore';
+import { shadow } from '@/src/lib/shadow';
 
 const tabIcon = (Icon: typeof Home) => ({ color, size }: { color: string; size: number }) => (
   <Icon color={color} size={size} strokeWidth={2} />
@@ -50,11 +51,7 @@ export default function TabLayout() {
           height: Platform.OS === 'ios' ? 84 : 62,
           paddingBottom: Platform.OS === 'ios' ? 24 : 6,
           paddingTop: 8,
-          elevation: 8,
-          shadowColor: '#0F172A',
-          shadowOpacity: 0.08,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: -2 },
+          ...shadow({ blur: 12, color: '#0F172A', opacity: 0.08, offsetY: -2, elevation: 8 }),
         },
         tabBarLabelStyle: {
           fontSize: 11,

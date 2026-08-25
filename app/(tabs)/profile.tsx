@@ -77,46 +77,46 @@ export default function ProfileScreen() {
   type MenuItem = { icon: React.ElementType; label: string; color: string; bg: string; route: string };
 
   const jobSeekerMenu: MenuItem[] = [
-    { icon: Briefcase,   label: 'My Applications', color: '#2563EB', bg: '#EFF6FF', route: '/applications' },
-    { icon: Heart,       label: 'Saved Jobs',       color: '#F59E0B', bg: '#FFFBEB', route: '/bookmarks' },
-    { icon: Activity,    label: 'Activity',          color: '#14B8A6', bg: '#F0FDFA', route: '/activity' },
-    { icon: Calendar,    label: 'My Bookings',       color: '#8B5CF6', bg: '#F5F3FF', route: '/bookings' },
-    { icon: FileText,    label: 'Documents',         color: '#22C55E', bg: '#F0FDF4', route: '/documents' },
-    { icon: Award,       label: 'Certificates',      color: '#F59E0B', bg: '#FFFBEB', route: '/certificates' },
-    { icon: ShieldCheck, label: 'Verification',      color: '#14B8A6', bg: '#F0FDFA', route: '/job-seeker/apply-check' },
-    { icon: Bell,        label: 'Notifications',     color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
-    { icon: Settings,    label: 'Settings',          color: '#64748B', bg: '#F8FAFC', route: '/settings' },
+    { icon: Briefcase,   label: 'My Applications', color: colors.primary, bg: colors.primaryLight, route: '/applications' },
+    { icon: Heart,       label: 'Saved Jobs',       color: colors.warning, bg: colors.warningLight, route: '/bookmarks' },
+    { icon: Activity,    label: 'Activity',          color: colors.info, bg: colors.infoLight, route: '/activity' },
+    { icon: Calendar,    label: 'My Bookings',       color: colors.accent, bg: colors.accentLight, route: '/bookings' },
+    { icon: FileText,    label: 'Documents',         color: colors.success, bg: colors.successLight, route: '/documents' },
+    { icon: Award,       label: 'Certificates',      color: colors.warning, bg: colors.warningLight, route: '/certificates' },
+    { icon: ShieldCheck, label: 'Verification',      color: colors.info, bg: colors.infoLight, route: '/job-seeker/apply-check' },
+    { icon: Bell,        label: 'Notifications',     color: colors.danger, bg: colors.dangerLight, route: '/notifications' },
+    { icon: Settings,    label: 'Settings',          color: colors.neutral, bg: colors.neutralLight, route: '/settings' },
   ];
 
   const employerMenu: MenuItem[] = [
-    { icon: LayoutDashboard, label: 'Dashboard',         color: '#2563EB', bg: '#EFF6FF', route: '/employer/dashboard' },
-    { icon: Briefcase,       label: 'My Jobs',            color: '#14B8A6', bg: '#F0FDFA', route: '/employer/jobs' },
-    { icon: Users,           label: 'Applicants',         color: '#F59E0B', bg: '#FFFBEB', route: '/employer/applicants' },
-    { icon: Calendar,        label: 'Interviews',         color: '#8B5CF6', bg: '#F5F3FF', route: '/employer/interviews' },
-    { icon: Star,            label: 'Saved Candidates',   color: '#22C55E', bg: '#F0FDF4', route: '/employer/candidates' },
-    { icon: Building2,       label: 'Company Profile',    color: '#2563EB', bg: '#EFF6FF', route: '/company-setup' },
-    { icon: ShieldCheck,     label: 'Verification',       color: '#14B8A6', bg: '#F0FDFA', route: '/company-verification' },
-    { icon: Bell,            label: 'Notifications',      color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
-    { icon: Settings,        label: 'Settings',           color: '#64748B', bg: '#F8FAFC', route: '/settings' },
+    { icon: LayoutDashboard, label: 'Dashboard',         color: colors.primary, bg: colors.primaryLight, route: '/employer/dashboard' },
+    { icon: Briefcase,       label: 'My Jobs',            color: colors.info, bg: colors.infoLight, route: '/employer/jobs' },
+    { icon: Users,           label: 'Applicants',         color: colors.warning, bg: colors.warningLight, route: '/employer/applicants' },
+    { icon: Calendar,        label: 'Interviews',         color: colors.accent, bg: colors.accentLight, route: '/employer/interviews' },
+    { icon: Star,            label: 'Saved Candidates',   color: colors.success, bg: colors.successLight, route: '/employer/candidates' },
+    { icon: Building2,       label: 'Company Profile',    color: colors.primary, bg: colors.primaryLight, route: '/company-setup' },
+    { icon: ShieldCheck,     label: 'Verification',       color: colors.info, bg: colors.infoLight, route: '/company-verification' },
+    { icon: Bell,            label: 'Notifications',      color: colors.danger, bg: colors.dangerLight, route: '/notifications' },
+    { icon: Settings,        label: 'Settings',           color: colors.neutral, bg: colors.neutralLight, route: '/settings' },
   ];
 
   const professionalMenu: MenuItem[] = [
-    { icon: LayoutDashboard, label: 'Dashboard',           color: '#2563EB', bg: '#EFF6FF', route: '/professional/dashboard' },
-    { icon: Wrench,          label: 'My Services',          color: '#14B8A6', bg: '#F0FDFA', route: '/professional/services' },
-    { icon: Calendar,        label: 'Bookings',             color: '#8B5CF6', bg: '#F5F3FF', route: '/bookings' },
-    { icon: UserPlus,        label: 'Professional Profile', color: '#22C55E', bg: '#F0FDF4', route: '/professional-setup' },
-    { icon: ShieldCheck,     label: 'Verification',         color: '#14B8A6', bg: '#F0FDFA', route: '/professional-setup' },
-    { icon: Bell,            label: 'Notifications',        color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
-    { icon: Settings,        label: 'Settings',             color: '#64748B', bg: '#F8FAFC', route: '/settings' },
+    { icon: LayoutDashboard, label: 'Dashboard',           color: colors.primary, bg: colors.primaryLight, route: '/professional/dashboard' },
+    { icon: Wrench,          label: 'My Services',          color: colors.info, bg: colors.infoLight, route: '/professional/services' },
+    { icon: Calendar,        label: 'Bookings',             color: colors.accent, bg: colors.accentLight, route: '/bookings' },
+    { icon: UserPlus,        label: 'Professional Profile', color: colors.success, bg: colors.successLight, route: '/professional-setup' },
+    { icon: ShieldCheck,     label: 'Verification',         color: colors.info, bg: colors.infoLight, route: '/professional-setup' },
+    { icon: Bell,            label: 'Notifications',        color: colors.danger, bg: colors.dangerLight, route: '/notifications' },
+    { icon: Settings,        label: 'Settings',             color: colors.neutral, bg: colors.neutralLight, route: '/settings' },
   ];
 
   const customerMenu: MenuItem[] = [
-    { icon: Calendar,    label: 'My Bookings',        color: '#2563EB', bg: '#EFF6FF', route: '/bookings' },
-    { icon: Heart,       label: 'Saved Services',     color: '#F59E0B', bg: '#FFFBEB', route: '/bookmarks' },
-    { icon: Star,        label: 'Favorite Providers', color: '#14B8A6', bg: '#F0FDFA', route: '/bookmarks' },
-    { icon: UserPlus,    label: 'My Profile',         color: '#22C55E', bg: '#F0FDF4', route: '/profile-edit' },
-    { icon: Bell,        label: 'Notifications',      color: '#EF4444', bg: '#FEF2F2', route: '/notifications' },
-    { icon: Settings,    label: 'Settings',           color: '#64748B', bg: '#F8FAFC', route: '/settings' },
+    { icon: Calendar,    label: 'My Bookings',        color: colors.primary, bg: colors.primaryLight, route: '/bookings' },
+    { icon: Heart,       label: 'Saved Services',     color: colors.warning, bg: colors.warningLight, route: '/bookmarks' },
+    { icon: Star,        label: 'Favorite Providers', color: colors.info, bg: colors.infoLight, route: '/bookmarks' },
+    { icon: UserPlus,    label: 'My Profile',         color: colors.success, bg: colors.successLight, route: '/profile-edit' },
+    { icon: Bell,        label: 'Notifications',      color: colors.danger, bg: colors.dangerLight, route: '/notifications' },
+    { icon: Settings,    label: 'Settings',           color: colors.neutral, bg: colors.neutralLight, route: '/settings' },
   ];
 
   const menuItems = isEmployer ? employerMenu : isProfessional ? professionalMenu : isCustomer ? customerMenu : jobSeekerMenu;
@@ -294,8 +294,8 @@ export default function ProfileScreen() {
             <RNText style={s.modalSub}>Choose how you'd like to update your photo</RNText>
 
             <TouchableOpacity style={s.modalOption} onPress={() => pickImage('camera')}>
-              <View style={[s.modalOptionIcon, { backgroundColor: '#EFF6FF' }]}>
-                <Camera size={24} color="#2563EB" strokeWidth={2} />
+              <View style={[s.modalOptionIcon, { backgroundColor: colors.primaryLight }]}>
+                <Camera size={24} color={colors.primary} strokeWidth={2} />
               </View>
               <View style={s.modalOptionText}>
                 <RNText style={s.modalOptionTitle}>Take Photo</RNText>
@@ -305,8 +305,8 @@ export default function ProfileScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity style={s.modalOption} onPress={() => pickImage('gallery')}>
-              <View style={[s.modalOptionIcon, { backgroundColor: '#F0FDF4' }]}>
-                <ImageIcon size={24} color="#22C55E" strokeWidth={2} />
+              <View style={[s.modalOptionIcon, { backgroundColor: colors.successLight }]}>
+                <ImageIcon size={24} color={colors.success} strokeWidth={2} />
               </View>
               <View style={s.modalOptionText}>
                 <RNText style={s.modalOptionTitle}>Choose from Gallery</RNText>
@@ -383,122 +383,127 @@ export default function ProfileScreen() {
   );
 }
 
-const TEAL = '#0F766E';
-const TEAL_LIGHT = '#CCFBF1';
+import { colors, spacing, shadows, radii } from '@/src/styles/tokens';
+
+const TEAL = colors.infoDark;
+const TEAL_LIGHT = colors.infoLight;
 
 const s = StyleSheet.create({
-  root:   { flex: 1, backgroundColor: '#F1F5F9' },
-  scroll: { paddingBottom: 16 },
+  root:   { flex: 1, backgroundColor: colors.bg },
+  scroll: { paddingBottom: spacing.lg },
 
   // Hero
   heroCard: {
-    backgroundColor: '#fff',
-    marginHorizontal: 16,
-    marginTop: 16,
-    borderRadius: 20,
-    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 12 }, android: { elevation: 4 } }),
+    backgroundColor: colors.bgCard,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radii['3xl'],
+    borderWidth: 1, borderColor: colors.borderLight,
+    ...shadows.card,
   },
-  heroBand: { height: 80, backgroundColor: TEAL, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  heroBand: { height: 80, backgroundColor: TEAL, borderTopLeftRadius: radii['3xl'], borderTopRightRadius: radii['3xl'] },
   avatarRow: { alignItems: 'center', marginTop: -44 },
   avatarWrap: {
     width: 94, height: 94,
     borderRadius: 47,
-    borderWidth: 3, borderColor: '#fff',
-    backgroundColor: '#fff',
+    borderWidth: 3, borderColor: colors.bgCard,
+    backgroundColor: colors.bgCard,
     alignItems: 'center', justifyContent: 'center',
   },
   cameraBtn: {
     position: 'absolute', bottom: 2, right: 2,
     width: 28, height: 28, borderRadius: 14,
-    backgroundColor: TEAL, borderWidth: 2.5, borderColor: '#fff',
+    backgroundColor: TEAL, borderWidth: 2.5, borderColor: colors.bgCard,
     alignItems: 'center', justifyContent: 'center',
   },
   heroBody:      { alignItems: 'center', paddingTop: 10, paddingHorizontal: 20, paddingBottom: 16 },
-  heroName:      { fontSize: 20, fontWeight: '700', color: '#0F172A', letterSpacing: 0.2 },
-  heroTitle:     { fontSize: 13, color: '#64748B', marginTop: 2 },
-  heroEmail:     { fontSize: 12, color: '#94A3B8', marginTop: 2 },
-  roleBadge:     { marginTop: 8, backgroundColor: TEAL_LIGHT, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
+  heroName:      { fontSize: 20, fontWeight: '700', color: colors.textPrimary, letterSpacing: 0.2 },
+  heroTitle:     { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  heroEmail:     { fontSize: 12, color: colors.textPlaceholder, marginTop: 2 },
+  roleBadge:     { marginTop: 8, backgroundColor: TEAL_LIGHT, paddingHorizontal: 12, paddingVertical: 4, borderRadius: radii.pill },
   roleBadgeText: { fontSize: 12, fontWeight: '600', color: TEAL },
-  statsRow:      { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingVertical: 14, paddingHorizontal: 8 },
+  statsRow:      { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.borderLight, paddingVertical: 14, paddingHorizontal: 8 },
   statItem:      { flex: 1, alignItems: 'center' },
-  statDivider:   { borderRightWidth: 1, borderRightColor: '#E2E8F0' },
-  statValue:     { fontSize: 20, fontWeight: '700', color: '#0F172A' },
-  statLabel:     { fontSize: 11, color: '#94A3B8', marginTop: 2, fontWeight: '500' },
+  statDivider:   { borderRightWidth: 1, borderRightColor: colors.border },
+  statValue:     { fontSize: 20, fontWeight: '700', color: colors.textPrimary },
+  statLabel:     { fontSize: 11, color: colors.textPlaceholder, marginTop: 2, fontWeight: '500' },
 
   // Completion
   completionCard: {
-    backgroundColor: '#fff', marginHorizontal: 16, marginTop: 12,
-    borderRadius: 16, padding: 16,
-    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }, android: { elevation: 2 } }),
+    backgroundColor: colors.bgCard, marginHorizontal: spacing.lg, marginTop: spacing.md,
+    borderRadius: radii['2xl'], padding: spacing.lg,
+    borderWidth: 1, borderColor: colors.borderLight,
+    ...shadows.card,
   },
   completionLeft:    { flex: 1 },
-  completionTitle:   { fontSize: 14, fontWeight: '700', color: '#0F172A' },
-  completionSub:     { fontSize: 12, color: '#64748B', marginTop: 2, lineHeight: 17 },
-  completionPct:     { backgroundColor: TEAL_LIGHT, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 12 },
+  completionTitle:   { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  completionSub:     { fontSize: 12, color: colors.textMuted, marginTop: 2, lineHeight: 17 },
+  completionPct:     { backgroundColor: TEAL_LIGHT, borderRadius: radii.sm, paddingHorizontal: 10, paddingVertical: 4, marginLeft: spacing.md },
   completionPctText: { fontSize: 15, fontWeight: '800', color: TEAL },
-  progressTrack:     { height: 7, backgroundColor: '#E2E8F0', borderRadius: 10, overflow: 'hidden' },
-  progressFill:      { height: '100%', backgroundColor: TEAL, borderRadius: 10 },
+  progressTrack:     { height: 7, backgroundColor: colors.border, borderRadius: radii.pill, overflow: 'hidden' },
+  progressFill:      { height: '100%', backgroundColor: TEAL, borderRadius: radii.pill },
   completionInner:   { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10 },
   completionCta:     { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   completionCtaText: { fontSize: 13, fontWeight: '600', color: TEAL, flex: 1 },
 
   // Menu
   menuCard: {
-    backgroundColor: '#fff', marginHorizontal: 16, marginTop: 12,
-    borderRadius: 16, overflow: 'hidden',
-    ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }, android: { elevation: 2 } }),
+    backgroundColor: colors.bgCard, marginHorizontal: spacing.lg, marginTop: spacing.md,
+    borderRadius: radii['2xl'], overflow: 'hidden',
+    borderWidth: 1, borderColor: colors.borderLight,
+    ...shadows.card,
   },
-  menuRow:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, backgroundColor: '#fff' },
-  menuRowBorder: { borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  menuIcon:      { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginRight: 13 },
-  menuLabel:     { flex: 1, fontSize: 14, fontWeight: '500', color: '#1E293B', fontFamily: 'Inter-Medium' },
+  menuRow:       { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: 14, backgroundColor: colors.bgCard },
+  menuRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+  menuIcon:      { width: 38, height: 38, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center', marginRight: 13 },
+  menuLabel:     { flex: 1, fontSize: 14, fontWeight: '500', color: colors.textSecondary },
 
   // Admin
   adminCard: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#2563EB', marginHorizontal: 16, marginTop: 12,
-    borderRadius: 16, padding: 16,
-    ...Platform.select({ ios: { shadowColor: '#2563EB', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10 }, android: { elevation: 6 } }),
+    backgroundColor: colors.primary, marginHorizontal: spacing.lg, marginTop: spacing.md,
+    borderRadius: radii['2xl'], padding: spacing.lg,
+    ...shadows.strong,
   },
-  adminIcon:  { width: 44, height: 44, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  adminIcon:  { width: 44, height: 44, borderRadius: radii.xl, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   adminText:  { flex: 1 },
-  adminTitle: { fontSize: 15, fontWeight: '700', color: '#fff', fontFamily: 'Inter-Bold' },
-  adminSub:   { fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2, fontFamily: 'Inter-Regular' },
+  adminTitle: { fontSize: 15, fontWeight: '700', color: colors.textInverse },
+  adminSub:   { fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
 
   // Sign out
-  signOutBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginHorizontal: 16, marginTop: 12, paddingVertical: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#FECACA', backgroundColor: '#FFF5F5', gap: 8 },
-  signOutText: { fontSize: 14, fontWeight: '600', color: '#EF4444', fontFamily: 'Inter-SemiBold' },
+  signOutBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginHorizontal: spacing.lg, marginTop: spacing.md, paddingVertical: 14, borderRadius: radii.xl, borderWidth: 1.5, borderColor: colors.dangerBorder, backgroundColor: colors.dangerLight, gap: 8 },
+  signOutText: { fontSize: 14, fontWeight: '600', color: colors.danger },
 
   // Avatar source picker modal
   modalOverlay:      { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalSheet:        { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36, paddingTop: 12 },
-  modalHandle:       { width: 40, height: 4, backgroundColor: '#E2E8F0', borderRadius: 2, alignSelf: 'center', marginBottom: 20 },
-  modalTitle:        { fontSize: 18, fontWeight: '700', color: '#0F172A', textAlign: 'center' },
-  modalSub:          { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 4, marginBottom: 24 },
-  modalOption:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  modalOptionIcon:   { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  modalSheet:        { backgroundColor: colors.bgCard, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingBottom: 36, paddingTop: 12 },
+  modalHandle:       { width: 40, height: 4, backgroundColor: colors.border, borderRadius: 2, alignSelf: 'center', marginBottom: 20 },
+  modalTitle:        { fontSize: 18, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  modalSub:          { fontSize: 13, color: colors.textMuted, textAlign: 'center', marginTop: 4, marginBottom: 24 },
+  modalOption:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+  modalOptionIcon:   { width: 48, height: 48, borderRadius: radii.xl, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
   modalOptionText:   { flex: 1 },
-  modalOptionTitle:  { fontSize: 15, fontWeight: '600', color: '#0F172A' },
-  modalOptionSub:    { fontSize: 12, color: '#94A3B8', marginTop: 2 },
+  modalOptionTitle:  { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+  modalOptionSub:    { fontSize: 12, color: colors.textPlaceholder, marginTop: 2 },
   modalCancel:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 20, gap: 8 },
-  modalCancelText:   { fontSize: 15, fontWeight: '600', color: '#64748B' },
+  modalCancelText:   { fontSize: 15, fontWeight: '600', color: colors.textMuted },
 
   // Image preview modal
   previewOverlay:     { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  previewCard:        { backgroundColor: '#fff', borderRadius: 28, padding: 24, width: '100%', alignItems: 'center', ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 24 }, android: { elevation: 12 } }) },
-  previewTitle:       { fontSize: 20, fontWeight: '800', color: '#0F172A', marginBottom: 4 },
-  previewSub:         { fontSize: 13, color: '#64748B', marginBottom: 24, textAlign: 'center' },
+  previewCard:        { backgroundColor: colors.bgCard, borderRadius: 28, padding: 24, width: '100%', alignItems: 'center', ...shadows.strong },
+  previewTitle:       { fontSize: 20, fontWeight: '800', color: colors.textPrimary, marginBottom: 4 },
+  previewSub:         { fontSize: 13, color: colors.textMuted, marginBottom: 24, textAlign: 'center' },
   previewImageWrap:   { width: 140, height: 140, borderRadius: 70, overflow: 'hidden', marginBottom: 20, position: 'relative', borderWidth: 4, borderColor: TEAL },
   previewImage:       { width: '100%', height: '100%' },
   previewRing:        { position: 'absolute', inset: 0, borderRadius: 70, borderWidth: 3, borderColor: 'rgba(255,255,255,0.4)' },
-  previewCompare:     { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28, backgroundColor: '#F8FAFC', borderRadius: 16, padding: 16, width: '100%', justifyContent: 'center' },
+  previewCompare:     { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28, backgroundColor: colors.bgSubtle, borderRadius: radii['2xl'], padding: spacing.lg, width: '100%', justifyContent: 'center' },
   previewCompareItem: { alignItems: 'center', gap: 6 },
   previewCompareImg:  { width: 52, height: 52, borderRadius: 26 },
-  previewCompareLabel:{ fontSize: 11, fontWeight: '600', color: '#94A3B8' },
+  previewCompareLabel:{ fontSize: 11, fontWeight: '600', color: colors.textPlaceholder },
   previewArrow:       { opacity: 0.4 },
   previewActions:     { flexDirection: 'row', gap: 12, width: '100%' },
-  previewRetake:      { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1.5, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
-  previewRetakeText:  { fontSize: 14, fontWeight: '600', color: '#64748B' },
-  previewConfirm:     { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: TEAL },
-  previewConfirmText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  previewRetake:      { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: radii.xl, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.bgSubtle },
+  previewRetakeText:  { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  previewConfirm:     { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: radii.xl, backgroundColor: TEAL },
+  previewConfirmText: { fontSize: 14, fontWeight: '700', color: colors.textInverse },
 });

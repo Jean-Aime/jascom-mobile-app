@@ -13,16 +13,16 @@ import { ListSkeleton } from '@/src/components/feedback/Skeletons';
 import {
   Plus, MoreVertical, Eye, Users, Copy, Trash2,
   Pause, Play, Edit3, Briefcase, AlertCircle, Search, X,
-  Calendar, ChevronRight,
+  Calendar, ChevronRight, FileText,
 } from 'lucide-react-native';
 import { useEmployerJobs, useDeleteJob, useUpdateJob, useDuplicateJob } from '@/src/hooks/useEmployer';
 import type { JobStatus } from '@/src/types';
-import { rw, rh, hp } from '@/src/utils/responsive';
+import { rw, rh, hp, rf, isSmallPhone } from '@/src/utils/responsive';
 
-// ── Constants ────────────────────────────────────────────────────────────────
+// ── Config ──
 
 const STATUS_TABS = ['All', 'Open', 'Draft', 'Closed'] as const;
-type StatusTab = typeof STATUS_TABS[number];
+type StatusTab = (typeof STATUS_TABS)[number];
 
 const JOB_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
   open:   { label: 'Open',   color: '#22C55E', bg: '#F0FDF4' },
@@ -31,25 +31,24 @@ const JOB_STATUS_CONFIG: Record<string, { label: string; color: string; bg: stri
   filled: { label: 'Filled', color: '#F59E0B', bg: '#FFFBEB' },
 };
 
-const BORDER_COLOR: Record<string, string> = {
-  open:   '#22C55E',
-  draft:  '#94A3B8',
-  closed: '#EF4444',
-  filled: '#F59E0B',
-};
+const SHADOW = Platform.select({
+  ios:     { shadowColor: '#0F172A', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  android: { elevation: 2 },
+  web:     { boxShadow: '0 2px 10px rgba(15,23,42,0.05)' },
+}) ?? {};
 
-// ── Component ─────────────────────────────────────────────────────────────────
+// ── Component ──
 
 export default function EmployerJobsScreen() {
   const insets = useSafeAreaInsets();
-  const [activeTab,   setActiveTab]   = useState<StatusTab>('All');
-  const [menuOpenId,  setMenuOpenId]  = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<StatusTab>('All');
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const queryClient = useQueryClient();
 
   const { data: jobs, isLoading, error, isFetching } = useEmployerJobs();
-  const deleteJob    = useDeleteJob();
-  const updateJob    = useUpdateJob();
+  const deleteJob = useDeleteJob();
+  const updateJob = useUpdateJob();
   const duplicateJob = useDuplicateJob();
 
   const onRefresh = useCallback(() => {
@@ -96,17 +95,13 @@ export default function EmployerJobsScreen() {
     setMenuOpenId(null);
   };
 
-  // ── Error state ──
+  // ── Error ──
   if (error) {
     return (
-      <View style={styles.container}>
-        <LinearGradient
-          colors={['#0F172A', '#1E3A8A']}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-          style={[styles.header, { paddingTop: insets.top + rh(12) }]}
-        >
-          <Text style={styles.headerTitle}>My Jobs</Text>
-        </LinearGradient>
+      <View style={s.container}>
+        <View style={[s.headerArea, { paddingTop: insets.top + rh(8) }]}>
+          <Text style={s.pageTitle}>My Jobs</Text>
+        </View>
         <EmptyState
           icon={<AlertCircle size={rw(56)} color="#EF4444" strokeWidth={1.5} />}
           title="Something went wrong"
@@ -117,96 +112,86 @@ export default function EmployerJobsScreen() {
   }
 
   return (
-    <View style={styles.container}>
-
-      {/* ── Step 1: Header ── */}
-      <LinearGradient
-        colors={['#0F172A', '#1E3A8A']}
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-        style={[styles.header, { paddingTop: insets.top + rh(12) }]}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.headerTitle}>My Jobs</Text>
-            <View style={styles.headerCountPill}>
-              <Text style={styles.headerCountText}>{tabCounts.All}</Text>
+    <View style={s.container}>
+      {/* ═══ HEADER ═══ */}
+      <View style={[s.headerArea, { paddingTop: insets.top + rh(8) }]}>
+        <View style={s.headerRow}>
+          <View style={s.headerLeft}>
+            <Text style={s.pageTitle}>My Jobs</Text>
+            <View style={s.countBadge}>
+              <Text style={s.countBadgeText}>{tabCounts.All}</Text>
             </View>
           </View>
           <Pressable
             onPress={() => router.push('/employer/job-create')}
-            style={({ pressed }) => [styles.headerPostBtn, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [s.postBtn, pressed && { opacity: 0.8 }]}
           >
-            <Plus size={rw(15)} color="#2563EB" strokeWidth={2.5} />
-            <Text style={styles.headerPostText}>Post Job</Text>
+            <LinearGradient
+              colors={['#2563EB', '#1D4ED8']}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={s.postBtnGradient}
+            >
+              <Plus size={rw(15)} color="#fff" strokeWidth={2.5} />
+              <Text style={s.postBtnText}>Post Job</Text>
+            </LinearGradient>
           </Pressable>
         </View>
 
-        {/* ── Step 2: Search Bar ── */}
-        <View style={styles.searchBox}>
+        {/* Search */}
+        <View style={s.searchBox}>
           <Search size={rw(16)} color="#94A3B8" strokeWidth={2} />
           <TextInput
-            style={styles.searchInput}
-            placeholder="Search by title or department…"
+            style={s.searchInput}
+            placeholder="Search by title or department..."
             placeholderTextColor="#94A3B8"
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
-          {searchQuery.length > 0 ? (
+          {searchQuery.length > 0 && (
             <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
               <X size={rw(16)} color="#94A3B8" strokeWidth={2} />
             </Pressable>
-          ) : null}
+          )}
         </View>
-      </LinearGradient>
+      </View>
 
-      {/* ── Step 3: Status Tabs ── */}
-      <View style={styles.tabsWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsContent}
-        >
-          {STATUS_TABS.map((tab, idx) => {
+      {/* ═══ TABS ═══ */}
+      <View style={s.tabsWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabsContent}>
+          {STATUS_TABS.map((tab) => {
             const active = activeTab === tab;
             return (
               <Pressable
                 key={tab}
                 onPress={() => setActiveTab(tab)}
-                style={[styles.tab, idx > 0 && { marginLeft: rw(4) }]}
+                style={[s.tab, active && s.tabActive]}
               >
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {tab}
-                </Text>
-                {tabCounts[tab] > 0 ? (
-                  <View style={[styles.tabCount, active && styles.tabCountActive]}>
-                    <Text style={[styles.tabCountText, active && styles.tabCountTextActive]}>
-                      {tabCounts[tab]}
-                    </Text>
+                <Text style={[s.tabText, active && s.tabTextActive]}>{tab}</Text>
+                {tabCounts[tab] > 0 && (
+                  <View style={[s.tabCount, active && s.tabCountActive]}>
+                    <Text style={[s.tabCountText, active && s.tabCountTextActive]}>{tabCounts[tab]}</Text>
                   </View>
-                ) : null}
-                {active ? <View style={styles.tabUnderline} /> : null}
+                )}
               </Pressable>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* ── Job List ── */}
+      {/* ═══ JOB LIST ═══ */}
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingHorizontal: hp() }]}
+        contentContainerStyle={[s.scroll, { paddingHorizontal: hp() }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={isFetching} onRefresh={onRefresh} tintColor="#2563EB" />
-        }
+        refreshControl={<RefreshControl refreshing={isFetching} onRefresh={onRefresh} tintColor="#2563EB" />}
         onStartShouldSetResponder={() => { setMenuOpenId(null); return false; }}
       >
         {isLoading ? (
           <ListSkeleton count={4} />
         ) : filtered.length > 0 ? (
           filtered.map((job) => {
-            const sc       = JOB_STATUS_CONFIG[job.status] ?? JOB_STATUS_CONFIG.draft;
+            const sc = JOB_STATUS_CONFIG[job.status] ?? JOB_STATUS_CONFIG.draft;
             const isMenuOpen = menuOpenId === job.id;
-            const isExpired  = job.deadline ? new Date(job.deadline) < new Date() : false;
+            const isExpired = job.deadline ? new Date(job.deadline) < new Date() : false;
             const deadlineLabel = job.deadline
               ? isExpired
                 ? 'Expired'
@@ -214,348 +199,202 @@ export default function EmployerJobsScreen() {
               : null;
 
             return (
-              <View key={job.id} style={styles.jobCard}>
-                {/* ── Step 4: Left accent bar ── */}
-                <View style={[styles.jobAccent, { backgroundColor: BORDER_COLOR[job.status] ?? '#94A3B8' }]} />
+              <View key={job.id} style={s.jobCard}>
+                {/* Status indicator top bar */}
+                <View style={[s.jobStatusBar, { backgroundColor: sc.color }]} />
 
-                <View style={styles.jobBody}>
-                  {/* Title row */}
-                  <View style={styles.jobTitleRow}>
-                    <Text style={styles.jobTitle} numberOfLines={1}>{job.title}</Text>
-                    <View style={[styles.jobStatusPill, { backgroundColor: sc.bg }]}>
-                      <View style={[styles.jobStatusDot, { backgroundColor: sc.color }]} />
-                      <Text style={[styles.jobStatusText, { color: sc.color }]}>{sc.label}</Text>
+                <View style={s.jobBody}>
+                  {/* Title + status */}
+                  <View style={s.jobTitleRow}>
+                    <Text style={s.jobTitle} numberOfLines={1}>{job.title}</Text>
+                    <View style={[s.statusPill, { backgroundColor: sc.bg }]}>
+                      <View style={[s.statusDot, { backgroundColor: sc.color }]} />
+                      <Text style={[s.statusPillText, { color: sc.color }]}>{sc.label}</Text>
                     </View>
                   </View>
 
-                  {/* Department */}
-                  {job.department ? (
-                    <Text style={styles.jobDept} numberOfLines={1}>{job.department}</Text>
-                  ) : null}
+                  {job.department && (
+                    <Text style={s.jobDept} numberOfLines={1}>{job.department}</Text>
+                  )}
 
                   {/* Meta chips */}
-                  <View style={styles.jobMetaRow}>
-                    <View style={styles.metaChip}>
-                      <Eye size={rw(12)} color="#64748B" strokeWidth={2} />
-                      <Text style={styles.metaChipText}>{job.view_count} views</Text>
+                  <View style={s.metaRow}>
+                    <View style={s.metaChip}>
+                      <Eye size={rw(11)} color="#64748B" strokeWidth={2} />
+                      <Text style={s.metaChipText}>{job.view_count}</Text>
                     </View>
-                    <View style={[styles.metaChip, { marginLeft: rw(8) }]}>
-                      <Users size={rw(12)} color="#64748B" strokeWidth={2} />
-                      <Text style={styles.metaChipText}>{job.application_count} applicants</Text>
+                    <View style={s.metaChip}>
+                      <Users size={rw(11)} color="#64748B" strokeWidth={2} />
+                      <Text style={s.metaChipText}>{job.application_count}</Text>
                     </View>
-                    {deadlineLabel ? (
-                      <View style={[
-                        styles.metaChip,
-                        { marginLeft: rw(8) },
-                        isExpired && styles.metaChipExpired,
-                      ]}>
-                        <Calendar size={rw(12)} color={isExpired ? '#EF4444' : '#64748B'} strokeWidth={2} />
-                        <Text style={[styles.metaChipText, isExpired && styles.metaChipTextExpired]}>
-                          {deadlineLabel}
-                        </Text>
+                    {deadlineLabel && (
+                      <View style={[s.metaChip, isExpired && s.metaChipExpired]}>
+                        <Calendar size={rw(11)} color={isExpired ? '#EF4444' : '#64748B'} strokeWidth={2} />
+                        <Text style={[s.metaChipText, isExpired && s.metaChipTextExpired]}>{deadlineLabel}</Text>
                       </View>
-                    ) : null}
+                    )}
                   </View>
 
-                  {/* ── Step 5: Action row ── */}
-                  <View style={styles.jobActions}>
-                    <Pressable
-                      onPress={() => router.push(`/employer/job-create?id=${job.id}`)}
-                      style={styles.jobActionBtn}
-                    >
-                      <Edit3 size={rw(14)} color="#2563EB" strokeWidth={2} />
-                      <Text style={styles.jobActionText}>Edit</Text>
+                  {/* Actions */}
+                  <View style={s.jobActions}>
+                    <Pressable onPress={() => router.push(`/employer/job-create?id=${job.id}`)} style={s.actionChip}>
+                      <Edit3 size={rw(12)} color="#2563EB" strokeWidth={2} />
+                      <Text style={s.actionChipText}>Edit</Text>
                     </Pressable>
-
-                    <Pressable
-                      onPress={() => router.push(`/employer/applicants?job=${job.id}`)}
-                      style={[styles.jobActionBtn, { marginLeft: rw(8) }]}
-                    >
-                      <Users size={rw(14)} color="#14B8A6" strokeWidth={2} />
-                      <Text style={[styles.jobActionText, { color: '#14B8A6' }]}>
-                        Applicants
-                      </Text>
+                    <Pressable onPress={() => router.push(`/employer/applicants?job=${job.id}`)} style={[s.actionChip, s.actionChipTeal]}>
+                      <Users size={rw(12)} color="#0D9488" strokeWidth={2} />
+                      <Text style={[s.actionChipText, { color: '#0D9488' }]}>Applicants</Text>
                     </Pressable>
-
-                    <View style={styles.jobActionSpacer} />
-
+                    <View style={{ flex: 1 }} />
                     <Pressable
                       onPress={() => setMenuOpenId(isMenuOpen ? null : job.id)}
-                      style={styles.jobMoreBtn}
+                      style={s.moreBtn}
                       hitSlop={8}
                     >
-                      <MoreVertical size={rw(18)} color="#94A3B8" strokeWidth={2} />
+                      <MoreVertical size={rw(16)} color="#94A3B8" strokeWidth={2} />
                     </Pressable>
                   </View>
 
                   {/* Overflow menu */}
-                  {isMenuOpen ? (
-                    <View style={styles.overflowMenu}>
-                      <Pressable
-                        onPress={() => { router.push(`/job/${job.id}`); setMenuOpenId(null); }}
-                        style={styles.overflowItem}
-                      >
-                        <Eye size={rw(15)} color="#2563EB" strokeWidth={2} />
-                        <Text style={styles.overflowText}>View Listing</Text>
-                        <ChevronRight size={rw(14)} color="#CBD5E1" strokeWidth={2} />
+                  {isMenuOpen && (
+                    <View style={s.overflowMenu}>
+                      <Pressable onPress={() => { router.push(`/job/${job.id}`); setMenuOpenId(null); }} style={s.overflowItem}>
+                        <Eye size={rw(14)} color="#2563EB" strokeWidth={2} />
+                        <Text style={s.overflowText}>View Listing</Text>
+                        <ChevronRight size={rw(13)} color="#CBD5E1" strokeWidth={2} />
                       </Pressable>
-
-                      <Pressable
-                        onPress={() => handleDuplicate(job.id)}
-                        style={styles.overflowItem}
-                      >
-                        <Copy size={rw(15)} color="#64748B" strokeWidth={2} />
-                        <Text style={styles.overflowText}>Duplicate</Text>
-                        <ChevronRight size={rw(14)} color="#CBD5E1" strokeWidth={2} />
+                      <Pressable onPress={() => handleDuplicate(job.id)} style={s.overflowItem}>
+                        <Copy size={rw(14)} color="#64748B" strokeWidth={2} />
+                        <Text style={s.overflowText}>Duplicate</Text>
+                        <ChevronRight size={rw(13)} color="#CBD5E1" strokeWidth={2} />
                       </Pressable>
-
                       {job.status === 'open' ? (
-                        <Pressable
-                          onPress={() => handleStatusChange(job.id, 'closed')}
-                          style={styles.overflowItem}
-                        >
-                          <Pause size={rw(15)} color="#F59E0B" strokeWidth={2} />
-                          <Text style={styles.overflowText}>Close Job</Text>
-                          <ChevronRight size={rw(14)} color="#CBD5E1" strokeWidth={2} />
+                        <Pressable onPress={() => handleStatusChange(job.id, 'closed')} style={s.overflowItem}>
+                          <Pause size={rw(14)} color="#F59E0B" strokeWidth={2} />
+                          <Text style={s.overflowText}>Close Job</Text>
+                          <ChevronRight size={rw(13)} color="#CBD5E1" strokeWidth={2} />
                         </Pressable>
                       ) : (
-                        <Pressable
-                          onPress={() => handleStatusChange(job.id, 'open')}
-                          style={styles.overflowItem}
-                        >
-                          <Play size={rw(15)} color="#22C55E" strokeWidth={2} />
-                          <Text style={styles.overflowText}>
-                            {job.status === 'draft' ? 'Publish' : 'Reopen'}
-                          </Text>
-                          <ChevronRight size={rw(14)} color="#CBD5E1" strokeWidth={2} />
+                        <Pressable onPress={() => handleStatusChange(job.id, 'open')} style={s.overflowItem}>
+                          <Play size={rw(14)} color="#22C55E" strokeWidth={2} />
+                          <Text style={s.overflowText}>{job.status === 'draft' ? 'Publish' : 'Reopen'}</Text>
+                          <ChevronRight size={rw(13)} color="#CBD5E1" strokeWidth={2} />
                         </Pressable>
                       )}
-
-                      <Pressable
-                        onPress={() => handleDelete(job.id, job.title)}
-                        style={[styles.overflowItem, styles.overflowItemLast]}
-                      >
-                        <Trash2 size={rw(15)} color="#EF4444" strokeWidth={2} />
-                        <Text style={[styles.overflowText, styles.overflowTextDanger]}>Delete</Text>
-                        <ChevronRight size={rw(14)} color="#CBD5E1" strokeWidth={2} />
+                      <Pressable onPress={() => handleDelete(job.id, job.title)} style={[s.overflowItem, s.overflowItemLast]}>
+                        <Trash2 size={rw(14)} color="#EF4444" strokeWidth={2} />
+                        <Text style={[s.overflowText, { color: '#EF4444' }]}>Delete</Text>
+                        <ChevronRight size={rw(13)} color="#CBD5E1" strokeWidth={2} />
                       </Pressable>
                     </View>
-                  ) : null}
+                  )}
                 </View>
               </View>
             );
           })
         ) : (
-          <EmptyState
-            icon={<Briefcase size={rw(56)} color="#2563EB" strokeWidth={1.5} />}
-            title={searchQuery ? 'No jobs match your search' : 'No jobs yet'}
-            description={
-              searchQuery
-                ? 'Try a different search term.'
-                : 'Create your first job posting to start receiving applications.'
-            }
-            action={
-              !searchQuery ? (
-                <Pressable
-                  onPress={() => router.push('/employer/job-create')}
-                  style={styles.emptyBtn}
+          <View style={s.emptyState}>
+            <View style={s.emptyIconWrap}>
+              <Briefcase size={rw(36)} color="#2563EB" strokeWidth={1.5} />
+            </View>
+            <Text style={s.emptyTitle}>{searchQuery ? 'No jobs match your search' : 'No jobs yet'}</Text>
+            <Text style={s.emptyDesc}>
+              {searchQuery ? 'Try a different search term.' : 'Create your first job posting to start receiving applications.'}
+            </Text>
+            {!searchQuery && (
+              <Pressable onPress={() => router.push('/employer/job-create')} style={s.emptyCta}>
+                <LinearGradient
+                  colors={['#2563EB', '#1D4ED8']}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                  style={s.emptyCtaGradient}
                 >
-                  <LinearGradient
-                    colors={['#3B82F6', '#2563EB', '#1D4ED8']}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                    style={styles.emptyBtnGradient}
-                  >
-                    <Plus size={rw(16)} color="#fff" strokeWidth={2.5} />
-                    <Text style={styles.emptyBtnText}>Post Your First Job</Text>
-                  </LinearGradient>
-                </Pressable>
-              ) : undefined
-            }
-          />
+                  <Plus size={rw(15)} color="#fff" strokeWidth={2.5} />
+                  <Text style={s.emptyCtaText}>Post Your First Job</Text>
+                </LinearGradient>
+              </Pressable>
+            )}
+          </View>
         )}
       </ScrollView>
     </View>
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+// STYLES
+// ═══════════════════════════════════════════════════════════════════════════════
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+const s = StyleSheet.create({
+  container:   { flex: 1, backgroundColor: '#F8FAFC' },
 
   // ── Header ──
-  header: {
-    paddingHorizontal: hp(),
-    paddingBottom: rh(16),
-  },
-  headerRow: {
-    flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: rh(14),
-  },
-  headerLeft:      { flexDirection: 'row', alignItems: 'center' },
-  headerTitle:     { fontSize: 22, fontWeight: '700', color: '#fff', letterSpacing: -0.4 },
-  headerCountPill: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderRadius: rw(10), paddingHorizontal: rw(8), paddingVertical: rh(2),
-    marginLeft: rw(8),
-  },
-  headerCountText: { fontSize: 12, fontWeight: '700', color: '#fff' },
-  headerPostBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: rw(10), paddingHorizontal: rw(12), paddingVertical: rh(8),
-  },
-  headerPostText: { fontSize: 13, fontWeight: '700', color: '#2563EB', marginLeft: rw(5) },
+  headerArea:  { paddingHorizontal: hp(), marginBottom: rh(8) },
+  headerRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: rh(12) },
+  headerLeft:  { flexDirection: 'row', alignItems: 'center', gap: rw(8) },
+  pageTitle:   { fontSize: rf(24, 20, 28), fontWeight: '800', color: '#0F172A', letterSpacing: -0.5 },
+  countBadge:  { backgroundColor: '#EFF6FF', borderRadius: rw(8), paddingHorizontal: rw(8), paddingVertical: rh(3) },
+  countBadgeText: { fontSize: 12, fontWeight: '700', color: '#2563EB' },
+  postBtn:     { borderRadius: rw(12), overflow: 'hidden' },
+  postBtnGradient: { flexDirection: 'row', alignItems: 'center', gap: rw(6), paddingHorizontal: rw(14), paddingVertical: rh(10) },
+  postBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
 
   // ── Search ──
-  searchBox: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: rw(12), borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: rw(12), height: rh(44),
-  },
-  searchInput: {
-    flex: 1, fontSize: rw(14), color: '#fff',
-    marginLeft: rw(8),
-  },
+  searchBox:   { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: rw(14), borderWidth: 1.5, borderColor: '#E2E8F0', paddingHorizontal: rw(14), height: rh(48) },
+  searchInput: { flex: 1, fontSize: 14, color: '#0F172A', marginLeft: rw(8) },
 
   // ── Tabs ──
-  tabsWrap: {
-    backgroundColor: '#fff',
-    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
-    ...Platform.select({
-      ios:     { shadowColor: '#0F172A', shadowOpacity: 0.04, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
-      android: { elevation: 1 },
-      web:     { boxShadow: '0 2px 4px rgba(15,23,42,0.04)' },
-    }),
-  },
-  tabsContent: { paddingHorizontal: hp(), paddingVertical: rh(4) },
-  tab: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: rw(4), paddingVertical: rh(10),
-    position: 'relative',
-  },
-  tabText:          { fontSize: 14, fontWeight: '500', color: '#94A3B8' },
-  tabTextActive:    { fontWeight: '700', color: '#0F172A' },
-  tabCount: {
-    marginLeft: rw(5),
-    backgroundColor: '#F1F5F9', borderRadius: rw(8),
-    paddingHorizontal: rw(6), paddingVertical: rh(1),
-  },
-  tabCountActive:     { backgroundColor: '#EFF6FF' },
-  tabCountText:       { fontSize: 11, fontWeight: '600', color: '#94A3B8' },
-  tabCountTextActive: { color: '#2563EB' },
-  tabUnderline: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    height: rh(2), backgroundColor: '#2563EB', borderRadius: 1,
-  },
+  tabsWrap:     { backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#F1F5F9', marginBottom: rh(4) },
+  tabsContent:  { paddingHorizontal: hp(), paddingVertical: rh(8) },
+  tab:          { flexDirection: 'row', alignItems: 'center', paddingHorizontal: rw(14), paddingVertical: rh(8), borderRadius: rw(20), marginRight: rw(6) },
+  tabActive:    { backgroundColor: '#0F172A' },
+  tabText:      { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  tabTextActive:{ color: '#fff' },
+  tabCount:     { marginLeft: rw(6), backgroundColor: '#F1F5F9', borderRadius: rw(8), paddingHorizontal: rw(6), paddingVertical: rh(2) },
+  tabCountActive: { backgroundColor: 'rgba(255,255,255,0.2)' },
+  tabCountText: { fontSize: 11, fontWeight: '700', color: '#64748B' },
+  tabCountTextActive: { color: '#fff' },
 
   // ── List ──
-  scroll: { paddingTop: rh(14), paddingBottom: rh(40) },
+  scroll:       { paddingTop: rh(12), paddingBottom: rh(40) },
 
   // ── Job Card ──
-  jobCard: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: rw(16),
-    marginBottom: rh(12),
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    ...Platform.select({
-      ios:     { shadowColor: '#0F172A', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
-      android: { elevation: 2 },
-      web:     { boxShadow: '0 3px 10px rgba(15,23,42,0.06)' },
-    }),
-  },
-  jobAccent: { width: rw(4) },
-  jobBody:   { flex: 1, padding: rw(14) },
+  jobCard:      { backgroundColor: '#fff', borderRadius: rw(16), marginBottom: rh(12), overflow: 'hidden', borderWidth: 1, borderColor: '#F1F5F9', ...SHADOW },
+  jobStatusBar: { height: rh(3) },
+  jobBody:      { padding: rw(16) },
+  jobTitleRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  jobTitle:     { flex: 1, fontSize: 15, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2, marginRight: rw(8) },
+  jobDept:      { fontSize: 12, color: '#64748B', fontWeight: '500', marginTop: rh(4) },
 
-  jobTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  jobTitle: {
-    flex: 1, fontSize: 15, fontWeight: '700',
-    color: '#0F172A', letterSpacing: -0.2,
-    marginRight: rw(8),
-  },
-  jobStatusPill: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: rw(8), paddingVertical: rh(3),
-    borderRadius: rw(20),
-  },
-  jobStatusDot: {
-    width: rw(6), height: rw(6), borderRadius: rw(3),
-    marginRight: rw(4),
-  },
-  jobStatusText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.1 },
-
-  jobDept: {
-    fontSize: 12, color: '#64748B', fontWeight: '500',
-    marginTop: rh(3),
-  },
+  statusPill:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: rw(8), paddingVertical: rh(4), borderRadius: rw(20) },
+  statusDot:    { width: rw(5), height: rw(5), borderRadius: rw(2.5), marginRight: rw(4) },
+  statusPillText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.1 },
 
   // Meta chips
-  jobMetaRow: { flexDirection: 'row', alignItems: 'center', marginTop: rh(10), flexWrap: 'wrap' },
-  metaChip: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: rw(8), paddingHorizontal: rw(8), paddingVertical: rh(4),
-    borderWidth: 1, borderColor: '#F1F5F9',
-  },
-  metaChipText:        { fontSize: 11, color: '#64748B', fontWeight: '500', marginLeft: rw(4) },
-  metaChipExpired:     { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+  metaRow:      { flexDirection: 'row', alignItems: 'center', marginTop: rh(10), gap: rw(6), flexWrap: 'wrap' },
+  metaChip:     { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: rw(8), paddingHorizontal: rw(8), paddingVertical: rh(4), borderWidth: 1, borderColor: '#F1F5F9', gap: rw(4) },
+  metaChipText: { fontSize: 11, color: '#64748B', fontWeight: '500' },
+  metaChipExpired: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
   metaChipTextExpired: { color: '#EF4444' },
 
-  // Action row
-  jobActions: {
-    flexDirection: 'row', alignItems: 'center',
-    marginTop: rh(12), paddingTop: rh(10),
-    borderTopWidth: 1, borderTopColor: '#F8FAFC',
-  },
-  jobActionBtn: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: rw(10), paddingVertical: rh(6),
-    borderRadius: rw(8), backgroundColor: '#EFF6FF',
-  },
-  jobActionText: {
-    fontSize: 12, fontWeight: '600', color: '#2563EB',
-    marginLeft: rw(4),
-  },
-  jobActionSpacer: { flex: 1 },
-  jobMoreBtn: {
-    width: rw(32), height: rw(32), borderRadius: rw(8),
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: '#F1F5F9',
-  },
+  // Actions
+  jobActions:   { flexDirection: 'row', alignItems: 'center', marginTop: rh(12), paddingTop: rh(12), borderTopWidth: 1, borderTopColor: '#F8FAFC' },
+  actionChip:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: rw(10), paddingVertical: rh(6), borderRadius: rw(8), backgroundColor: '#EFF6FF', gap: rw(4) },
+  actionChipTeal: { backgroundColor: '#F0FDFA' },
+  actionChipText: { fontSize: 12, fontWeight: '600', color: '#2563EB' },
+  moreBtn:      { width: rw(32), height: rw(32), borderRadius: rw(8), backgroundColor: '#F8FAFC', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#F1F5F9' },
 
   // Overflow menu
-  overflowMenu: {
-    marginTop: rh(8),
-    backgroundColor: '#F8FAFC',
-    borderRadius: rw(12),
-    borderWidth: 1, borderColor: '#F1F5F9',
-    overflow: 'hidden',
-  },
-  overflowItem: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: rh(11), paddingHorizontal: rw(12),
-    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
-    backgroundColor: '#fff',
-  },
-  overflowItemLast:  { borderBottomWidth: 0 },
-  overflowText: {
-    flex: 1, fontSize: 13, fontWeight: '600',
-    color: '#374151', marginLeft: rw(10),
-  },
-  overflowTextDanger: { color: '#EF4444' },
+  overflowMenu: { marginTop: rh(8), backgroundColor: '#F8FAFC', borderRadius: rw(12), borderWidth: 1, borderColor: '#F1F5F9', overflow: 'hidden' },
+  overflowItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: rh(11), paddingHorizontal: rw(14), borderBottomWidth: 1, borderBottomColor: '#F1F5F9', backgroundColor: '#fff', gap: rw(10) },
+  overflowItemLast: { borderBottomWidth: 0 },
+  overflowText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#374151' },
 
-  // Empty state
-  emptyBtn:         { borderRadius: rw(14), overflow: 'hidden' },
-  emptyBtnGradient: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: rw(20), paddingVertical: rh(13),
-  },
-  emptyBtnText: { fontSize: 14, fontWeight: '700', color: '#fff', marginLeft: rw(8) },
+  // Empty
+  emptyState:   { alignItems: 'center', paddingVertical: rh(48), paddingHorizontal: hp() },
+  emptyIconWrap: { width: rw(80), height: rw(80), borderRadius: rw(24), backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center', marginBottom: rh(16) },
+  emptyTitle:   { fontSize: 17, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2 },
+  emptyDesc:    { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: rh(8), lineHeight: 20 },
+  emptyCta:     { marginTop: rh(20), borderRadius: rw(14), overflow: 'hidden', alignSelf: 'stretch' },
+  emptyCtaGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rw(8), paddingVertical: rh(14) },
+  emptyCtaText: { fontSize: 14, fontWeight: '700', color: '#fff' },
 });

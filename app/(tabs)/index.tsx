@@ -37,16 +37,18 @@ import { useSearchProfessionals } from '@/src/hooks/useJobSeeker';
 import { useServices } from '@/src/hooks/useServices';
 import { MatchScoreBadge } from '@/src/components/ui/MatchScoreBadge';
 import { calculateJobMatchScore } from '@/src/hooks/useSmartPlatform';
+import { colors, spacing, radii, shadows } from '@/src/styles/tokens';
+import { rw, rh, rf, hp } from '@/src/utils/responsive';
 
 const SCREEN_WIDTH = Platform.OS === 'web' ? 430 : require('react-native').Dimensions.get('window').width;
 
 const categories = [
-  { icon: Wrench,    label: 'Plumbing',   color: '#2563EB', bg: '#EFF6FF', route: '/(tabs)/services' as const },
-  { icon: Zap,       label: 'Electrical', color: '#F59E0B', bg: '#FFFBEB', route: '/(tabs)/services' as const },
-  { icon: Briefcase, label: 'Jobs',       color: '#14B8A6', bg: '#F0FDFA', route: '/(tabs)/jobs'     as const },
-  { icon: TrendingUp,label: 'Finance',    color: '#22C55E', bg: '#F0FDF4', route: '/(tabs)/jobs'     as const },
-  { icon: Building2, label: 'Cleaning',   color: '#8B5CF6', bg: '#F5F3FF', route: '/(tabs)/services' as const },
-  { icon: Star,      label: 'Top Rated',  color: '#EF4444', bg: '#FEF2F2', route: '/(tabs)/services' as const },
+  { icon: Wrench,    label: 'Plumbing',   color: colors.primary, bg: colors.primaryLight, route: '/(tabs)/services' as const },
+  { icon: Zap,       label: 'Electrical', color: colors.warning, bg: colors.warningLight, route: '/(tabs)/services' as const },
+  { icon: Briefcase, label: 'Jobs',       color: colors.info,    bg: colors.infoLight,    route: '/(tabs)/jobs'     as const },
+  { icon: TrendingUp,label: 'Finance',    color: colors.success, bg: colors.successLight, route: '/(tabs)/jobs'     as const },
+  { icon: Building2, label: 'Cleaning',   color: colors.accent,  bg: colors.accentLight,  route: '/(tabs)/services' as const },
+  { icon: Star,      label: 'Top Rated',  color: colors.danger,  bg: colors.dangerLight,  route: '/(tabs)/services' as const },
 ];
 
 const stats = [
@@ -75,37 +77,37 @@ export default function HomeScreen() {
   const handleGuestBookmark = () => setShowGuestModal(true);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={[s.root, { paddingTop: insets.top }]}>
 
       {/* ── HEADER ─────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.logoMark}>
+      <View style={s.header}>
+        <View style={s.headerLeft}>
+          <View style={s.logoMark}>
             <Sparkles size={16} color="#fff" strokeWidth={2} />
           </View>
           <View>
-            <Text style={styles.logoText}>JACOM</Text>
-            <Text style={styles.logoSub}>Connect. Work. Thrive.</Text>
+            <Text style={s.logoText}>JACOM</Text>
+            <Text style={s.logoSub}>Connect. Work. Thrive.</Text>
           </View>
         </View>
-        <View style={styles.headerRight}>
+        <View style={s.headerRight}>
           <Pressable
-            style={styles.iconBtn}
+            style={s.iconBtn}
             onPress={() => router.push('/search')}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Search"
           >
-            <Search size={20} color="#334155" strokeWidth={2} />
+            <Search size={20} color={colors.textSecondary} strokeWidth={2} />
           </Pressable>
           <Pressable
-            style={styles.iconBtn}
+            style={s.iconBtn}
             onPress={() => isGuest ? setShowGuestModal(true) : router.push('/notifications')}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Notifications"
           >
-            <Bell size={20} color="#334155" strokeWidth={2} />
+            <Bell size={20} color={colors.textSecondary} strokeWidth={2} />
           </Pressable>
           <Pressable
             onPress={() => isGuest ? setShowGuestModal(true) : router.push(`/profile/${profile?.id}`)}
@@ -123,79 +125,77 @@ export default function HomeScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scroll, { paddingBottom: 48 }]}
+        contentContainerStyle={[s.scroll, { paddingBottom: 48 }]}
       >
 
         {/* ── SEARCH BAR ─────────────────────────────────────── */}
-        <View style={styles.section}>
+        <View style={s.section}>
           <Pressable
-            style={styles.searchBar}
+            style={s.searchBar}
             onPress={() => router.push('/search')}
             accessibilityRole="button"
             accessibilityLabel="Search jobs, services, professionals"
           >
-            <View style={styles.searchIconWrap}>
-              <Search size={18} color="#2563EB" strokeWidth={2.5} />
+            <View style={s.searchIconWrap}>
+              <Search size={18} color={colors.primary} strokeWidth={2.5} />
             </View>
-            <Text style={styles.searchPlaceholder}>
+            <Text style={s.searchPlaceholder}>
               Search jobs, services, professionals…
             </Text>
-            <View style={styles.searchFilter}>
-              <MapPin size={14} color="#64748B" strokeWidth={2} />
+            <View style={s.searchFilter}>
+              <MapPin size={14} color={colors.textMuted} strokeWidth={2} />
             </View>
           </Pressable>
         </View>
 
         {/* ── HERO ───────────────────────────────────────────── */}
-        <View style={styles.section}>
-          <View style={styles.heroCard}>
-            {/* gradient-like layered background */}
-            <View style={styles.heroBgCircle1} />
-            <View style={styles.heroBgCircle2} />
+        <View style={s.section}>
+          <View style={s.heroCard}>
+            <View style={s.heroBgCircle1} />
+            <View style={s.heroBgCircle2} />
 
-            <View style={styles.heroContent}>
-              <View style={styles.heroLeft}>
-                <View style={styles.heroPill}>
+            <View style={s.heroContent}>
+              <View style={s.heroLeft}>
+                <View style={s.heroPill}>
                   <Sparkles size={11} color="#93C5FD" strokeWidth={2} />
-                  <Text style={styles.heroPillText}>
+                  <Text style={s.heroPillText}>
                     {isGuest ? 'EXPLORE JACOM' : 'WELCOME BACK'}
                   </Text>
                 </View>
-                <Text style={styles.heroTitle}>
+                <Text style={s.heroTitle}>
                   {isGuest
                     ? 'Browse jobs &\nservices near you'
                     : 'Find your next\nopportunity'}
                 </Text>
-                <Text style={styles.heroSub}>
+                <Text style={s.heroSub}>
                   {isGuest
                     ? 'Sign in to apply, book, and connect'
                     : 'Discover jobs and services near you'}
                 </Text>
                 {isGuest && (
                   <Pressable
-                    style={styles.heroBtn}
+                    style={s.heroBtn}
                     onPress={() => { exitGuest(); router.replace('/sign-in'); }}
                     accessibilityRole="button"
                     accessibilityLabel="Sign in"
                   >
                     <LogIn size={14} color="#1D4ED8" strokeWidth={2.5} />
-                    <Text style={styles.heroBtnText}>Sign In Free</Text>
+                    <Text style={s.heroBtnText}>Sign In Free</Text>
                   </Pressable>
                 )}
               </View>
-              <View style={styles.heroRight}>
-                <View style={styles.heroIconRing}>
+              <View style={s.heroRight}>
+                <View style={s.heroIconRing}>
                   <Sparkles size={28} color="#fff" strokeWidth={1.5} />
                 </View>
               </View>
             </View>
 
-            {/* stats row */}
-            <View style={styles.statsRow}>
-              {stats.map((s, i) => (
-                <View key={s.label} style={[styles.statItem, i < stats.length - 1 && styles.statDivider]}>
-                  <Text style={styles.statValue}>{s.value}</Text>
-                  <Text style={styles.statLabel}>{s.label}</Text>
+            <View style={s.statsRow}>
+              {stats.map((stat, i) => (
+                <View key={stat.label} style={[s.statItem, i < stats.length - 1 && s.statDivider]}>
+                  <Text style={s.statValue}>{stat.value}</Text>
+                  <Text style={s.statLabel}>{stat.label}</Text>
                 </View>
               ))}
             </View>
@@ -203,31 +203,31 @@ export default function HomeScreen() {
         </View>
 
         {/* ── CATEGORIES ─────────────────────────────────────── */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Popular Categories</Text>
+        <View style={s.section}>
+          <View style={s.sectionHeader}>
+            <Text style={s.sectionTitle}>Popular Categories</Text>
             <Pressable
-              style={styles.seeAllBtn}
+              style={s.seeAllBtn}
               onPress={() => router.push('/(tabs)/services')}
               accessibilityRole="button"
             >
-              <Text style={styles.seeAllText}>See all</Text>
-              <ChevronRight size={14} color="#2563EB" strokeWidth={2.5} />
+              <Text style={s.seeAllText}>See all</Text>
+              <ChevronRight size={14} color={colors.primary} strokeWidth={2.5} />
             </Pressable>
           </View>
-          <View style={styles.categoryGrid}>
+          <View style={s.categoryGrid}>
             {categories.map((cat) => (
               <Pressable
                 key={cat.label}
-                style={styles.categoryItem}
+                style={s.categoryItem}
                 onPress={() => router.push(cat.route)}
                 accessibilityRole="button"
                 accessibilityLabel={`Browse ${cat.label}`}
               >
-                <View style={[styles.categoryIcon, { backgroundColor: cat.bg }]}>
+                <View style={[s.categoryIcon, { backgroundColor: cat.bg }]}>
                   <cat.icon size={22} color={cat.color} strokeWidth={2} />
                 </View>
-                <Text style={styles.categoryLabel} numberOfLines={1}>
+                <Text style={s.categoryLabel} numberOfLines={1}>
                   {cat.label}
                 </Text>
               </Pressable>
@@ -236,10 +236,10 @@ export default function HomeScreen() {
         </View>
 
         {/* ── RECOMMENDED JOBS ───────────────────────────────── */}
-        <View style={styles.sectionNoH}>
-          <View style={[styles.sectionHeader, styles.sectionHPad]}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Recommended Jobs</Text>
+        <View style={s.sectionNoH}>
+          <View style={[s.sectionHeader, s.sectionHPad]}>
+            <View style={s.sectionTitleRow}>
+              <Text style={s.sectionTitle}>Recommended Jobs</Text>
               {!isGuest && profile && (
                 <View style={{ marginLeft: 8 }}>
                   <MatchScoreBadge
@@ -250,18 +250,18 @@ export default function HomeScreen() {
               )}
             </View>
             <Pressable
-              style={styles.seeAllBtn}
+              style={s.seeAllBtn}
               onPress={() => router.push('/(tabs)/jobs')}
               accessibilityRole="button"
             >
-              <Text style={styles.seeAllText}>See all</Text>
-              <ChevronRight size={14} color="#2563EB" strokeWidth={2.5} />
+              <Text style={s.seeAllText}>See all</Text>
+              <ChevronRight size={14} color={colors.primary} strokeWidth={2.5} />
             </Pressable>
           </View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hScroll}
+            contentContainerStyle={s.hScroll}
           >
             {displayJobs.slice(0, 5).map((job) => (
               <JobCard
@@ -278,22 +278,22 @@ export default function HomeScreen() {
         </View>
 
         {/* ── FEATURED PROFESSIONALS ─────────────────────────── */}
-        <View style={styles.sectionNoH}>
-          <View style={[styles.sectionHeader, styles.sectionHPad]}>
-            <Text style={styles.sectionTitle}>Featured Professionals</Text>
+        <View style={s.sectionNoH}>
+          <View style={[s.sectionHeader, s.sectionHPad]}>
+            <Text style={s.sectionTitle}>Featured Professionals</Text>
             <Pressable
-              style={styles.seeAllBtn}
+              style={s.seeAllBtn}
               onPress={() => router.push('/search')}
               accessibilityRole="button"
             >
-              <Text style={styles.seeAllText}>See all</Text>
-              <ChevronRight size={14} color="#2563EB" strokeWidth={2.5} />
+              <Text style={s.seeAllText}>See all</Text>
+              <ChevronRight size={14} color={colors.primary} strokeWidth={2.5} />
             </Pressable>
           </View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hScroll}
+            contentContainerStyle={s.hScroll}
           >
             {displayProfessionals.map((prof) => (
               <ProfessionalCard
@@ -308,39 +308,39 @@ export default function HomeScreen() {
 
         {/* ── GUEST CTA CARD ─────────────────────────────────── */}
         {isGuest && (
-          <View style={styles.section}>
-            <View style={styles.ctaCard}>
-              <View style={styles.ctaIconRow}>
-                <View style={styles.ctaIconBubble}>
-                  <Shield size={20} color="#2563EB" strokeWidth={2} />
+          <View style={s.section}>
+            <View style={s.ctaCard}>
+              <View style={s.ctaIconRow}>
+                <View style={s.ctaIconBubble}>
+                  <Shield size={20} color={colors.primary} strokeWidth={2} />
                 </View>
-                <View style={[styles.ctaIconBubble, { backgroundColor: '#F0FDF4', marginLeft: -8 }]}>
-                  <Users size={20} color="#16A34A" strokeWidth={2} />
+                <View style={[s.ctaIconBubble, { backgroundColor: colors.successLight, marginLeft: -8 }]}>
+                  <Users size={20} color={colors.successDark} strokeWidth={2} />
                 </View>
-                <View style={[styles.ctaIconBubble, { backgroundColor: '#FFFBEB', marginLeft: -8 }]}>
-                  <Star size={20} color="#D97706" strokeWidth={2} />
+                <View style={[s.ctaIconBubble, { backgroundColor: colors.warningLight, marginLeft: -8 }]}>
+                  <Star size={20} color={colors.warningDark} strokeWidth={2} />
                 </View>
               </View>
-              <Text style={styles.ctaTitle}>Unlock the full experience</Text>
-              <Text style={styles.ctaSub}>
+              <Text style={s.ctaTitle}>Unlock the full experience</Text>
+              <Text style={s.ctaSub}>
                 Apply for jobs, book professionals, message employers, and track everything — all in one place.
               </Text>
-              <View style={styles.ctaBtnRow}>
+              <View style={s.ctaBtnRow}>
                 <Pressable
-                  style={styles.ctaPrimary}
+                  style={s.ctaPrimary}
                   onPress={() => { exitGuest(); router.replace('/sign-in'); }}
                   accessibilityRole="button"
                   accessibilityLabel="Sign in"
                 >
-                  <Text style={styles.ctaPrimaryText}>Sign In</Text>
+                  <Text style={s.ctaPrimaryText}>Sign In</Text>
                 </Pressable>
                 <Pressable
-                  style={styles.ctaSecondary}
+                  style={s.ctaSecondary}
                   onPress={() => { exitGuest(); router.replace('/sign-up'); }}
                   accessibilityRole="button"
                   accessibilityLabel="Create account"
                 >
-                  <Text style={styles.ctaSecondaryText}>Create Account</Text>
+                  <Text style={s.ctaSecondaryText}>Create Account</Text>
                 </Pressable>
               </View>
             </View>
@@ -348,22 +348,22 @@ export default function HomeScreen() {
         )}
 
         {/* ── RECOMMENDED SERVICES ───────────────────────────── */}
-        <View style={styles.sectionNoH}>
-          <View style={[styles.sectionHeader, styles.sectionHPad]}>
-            <Text style={styles.sectionTitle}>Recommended Services</Text>
+        <View style={s.sectionNoH}>
+          <View style={[s.sectionHeader, s.sectionHPad]}>
+            <Text style={s.sectionTitle}>Recommended Services</Text>
             <Pressable
-              style={styles.seeAllBtn}
+              style={s.seeAllBtn}
               onPress={() => router.push('/(tabs)/services')}
               accessibilityRole="button"
             >
-              <Text style={styles.seeAllText}>See all</Text>
-              <ChevronRight size={14} color="#2563EB" strokeWidth={2.5} />
+              <Text style={s.seeAllText}>See all</Text>
+              <ChevronRight size={14} color={colors.primary} strokeWidth={2.5} />
             </Pressable>
           </View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.hScroll}
+            contentContainerStyle={s.hScroll}
           >
             {displayServices.map((service) => (
               <ServiceCard
@@ -378,16 +378,16 @@ export default function HomeScreen() {
         </View>
 
         {/* ── LATEST OPPORTUNITIES ───────────────────────────── */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Latest Opportunities</Text>
+        <View style={s.section}>
+          <View style={s.sectionHeader}>
+            <Text style={s.sectionTitle}>Latest Opportunities</Text>
             <Pressable
-              style={styles.seeAllBtn}
+              style={s.seeAllBtn}
               onPress={() => router.push('/(tabs)/jobs')}
               accessibilityRole="button"
             >
-              <Text style={styles.seeAllText}>See all</Text>
-              <ChevronRight size={14} color="#2563EB" strokeWidth={2.5} />
+              <Text style={s.seeAllText}>See all</Text>
+              <ChevronRight size={14} color={colors.primary} strokeWidth={2.5} />
             </Pressable>
           </View>
           {displayJobs.map((job) => (
@@ -415,10 +415,10 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bg,
   },
 
   // ── HEADER
@@ -426,35 +426,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
+    paddingHorizontal: hp(),
+    paddingVertical: spacing.md,
+    backgroundColor: colors.bgCard,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: colors.borderLight,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.sm,
   },
   logoMark: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#2563EB',
+    width: rw(34),
+    height: rw(34),
+    borderRadius: radii.lg,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   logoText: {
-    fontSize: 18,
+    fontSize: rf(18, 16, 22),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     letterSpacing: -0.5,
     lineHeight: 22,
   },
   logoSub: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textPlaceholder,
     fontWeight: '500',
     letterSpacing: 0.2,
     lineHeight: 14,
@@ -462,47 +462,47 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    width: rw(36),
+    height: rw(36),
+    borderRadius: radii.lg,
+    backgroundColor: colors.bgMuted,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
 
   // ── SCROLL
   scroll: {
-    paddingTop: 4,
+    paddingTop: spacing.xs,
   },
   section: {
-    paddingHorizontal: 20,
-    marginBottom: 24,
+    paddingHorizontal: hp(),
+    marginBottom: spacing.xxl,
   },
   sectionNoH: {
-    marginBottom: 24,
+    marginBottom: spacing.xxl,
   },
   sectionHPad: {
-    paddingHorizontal: 20,
+    paddingHorizontal: hp(),
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: rh(14),
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: rf(17, 15, 20),
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
     letterSpacing: -0.3,
   },
   seeAllBtn: {
@@ -513,77 +513,69 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#2563EB',
+    color: colors.primary,
   },
 
   // ── SEARCH BAR
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 14,
+    backgroundColor: colors.bgCard,
+    borderRadius: radii.xl,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginTop: 4,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderColor: colors.border,
+    paddingHorizontal: rw(14),
+    paddingVertical: rh(13),
+    marginTop: rh(4),
+    ...shadows.card,
   },
   searchIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#EFF6FF',
+    width: rw(32),
+    height: rw(32),
+    borderRadius: radii.sm,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: rw(10),
   },
   searchPlaceholder: {
     flex: 1,
     fontSize: 14,
-    color: '#94A3B8',
+    color: colors.textPlaceholder,
     fontWeight: '400',
   },
   searchFilter: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    width: rw(32),
+    height: rw(32),
+    borderRadius: radii.sm,
+    backgroundColor: colors.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    marginLeft: rw(8),
   },
 
   // ── HERO
   heroCard: {
-    borderRadius: 20,
-    backgroundColor: '#1D4ED8',
+    borderRadius: radii['3xl'],
+    backgroundColor: colors.primaryDark,
     overflow: 'hidden',
-    padding: 22,
-    shadowColor: '#1D4ED8',
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    padding: rw(22),
+    ...shadows.strong,
   },
   heroBgCircle1: {
     position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
+    width: rw(180),
+    height: rw(180),
+    borderRadius: rw(90),
     backgroundColor: 'rgba(255,255,255,0.06)',
     top: -60,
     right: -40,
   },
   heroBgCircle2: {
     position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: rw(120),
+    height: rw(120),
+    borderRadius: rw(60),
     backgroundColor: 'rgba(255,255,255,0.04)',
     bottom: -30,
     left: 20,
@@ -592,22 +584,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: rh(20),
   },
   heroLeft: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: rw(12),
   },
   heroPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    borderRadius: radii.pill,
+    paddingHorizontal: rw(10),
+    paddingVertical: rh(4),
     alignSelf: 'flex-start',
-    marginBottom: 10,
+    marginBottom: rh(10),
   },
   heroPillText: {
     fontSize: 10,
@@ -616,43 +608,43 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   heroTitle: {
-    fontSize: 24,
+    fontSize: rf(24, 20, 28),
     fontWeight: '800',
     color: '#fff',
-    lineHeight: 30,
+    lineHeight: rw(30),
     letterSpacing: -0.5,
-    marginBottom: 8,
+    marginBottom: rh(8),
   },
   heroSub: {
     fontSize: 13,
     color: '#BFDBFE',
     lineHeight: 19,
     fontWeight: '400',
-    marginBottom: 16,
+    marginBottom: rh(16),
   },
   heroBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#fff',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    borderRadius: radii.lg,
+    paddingHorizontal: rw(14),
+    paddingVertical: rh(9),
     alignSelf: 'flex-start',
   },
   heroBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: colors.primaryDark,
   },
   heroRight: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroIconRing: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: rw(72),
+    height: rw(72),
+    borderRadius: rw(36),
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -662,9 +654,9 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+    borderRadius: radii.lg,
+    paddingVertical: rh(12),
+    paddingHorizontal: spacing.sm,
   },
   statItem: {
     flex: 1,
@@ -675,7 +667,7 @@ const styles = StyleSheet.create({
     borderRightColor: 'rgba(255,255,255,0.15)',
   },
   statValue: {
-    fontSize: 16,
+    fontSize: rf(16, 14, 18),
     fontWeight: '800',
     color: '#fff',
     letterSpacing: -0.3,
@@ -692,99 +684,87 @@ const styles = StyleSheet.create({
   categoryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: rw(12),
   },
   categoryItem: {
     alignItems: 'center',
-    width: (SCREEN_WIDTH - 40 - 12 * 2) / 3,
-    minWidth: 80,
+    width: (SCREEN_WIDTH - hp() * 2 - rw(12) * 2) / 3,
+    minWidth: rw(80),
   },
   categoryIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: rw(56),
+    height: rw(56),
+    borderRadius: radii.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 7,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    marginBottom: rh(7),
+    ...shadows.sm,
   },
   categoryLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#334155',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
 
   // ── HORIZONTAL SCROLL
   hScroll: {
-    paddingHorizontal: 20,
-    gap: 12,
+    paddingHorizontal: hp(),
+    gap: rw(12),
   },
 
   // ── GUEST CTA
   ctaCard: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 22,
+    backgroundColor: colors.bgCard,
+    borderRadius: radii['3xl'],
+    padding: rw(22),
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    borderColor: colors.borderLight,
+    ...shadows.card,
   },
   ctaIconRow: {
     flexDirection: 'row',
-    marginBottom: 16,
+    marginBottom: rh(16),
   },
   ctaIconBubble: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#EFF6FF',
+    width: rw(44),
+    height: rw(44),
+    borderRadius: rw(22),
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: '#fff',
   },
   ctaTitle: {
-    fontSize: 18,
+    fontSize: rf(18, 16, 22),
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     textAlign: 'center',
     letterSpacing: -0.3,
-    marginBottom: 8,
+    marginBottom: rh(8),
   },
   ctaSub: {
     fontSize: 13,
-    color: '#64748B',
+    color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 20,
-    paddingHorizontal: 8,
+    marginBottom: rh(20),
+    paddingHorizontal: rw(8),
   },
   ctaBtnRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: rw(10),
     width: '100%',
   },
   ctaPrimary: {
     flex: 1,
-    backgroundColor: '#2563EB',
-    borderRadius: 12,
-    paddingVertical: 13,
+    backgroundColor: colors.primary,
+    borderRadius: radii.lg,
+    paddingVertical: rh(13),
     alignItems: 'center',
-    shadowColor: '#2563EB',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    ...shadows.button,
   },
   ctaPrimaryText: {
     fontSize: 14,
@@ -793,16 +773,16 @@ const styles = StyleSheet.create({
   },
   ctaSecondary: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    paddingVertical: 13,
+    backgroundColor: colors.bgSubtle,
+    borderRadius: radii.lg,
+    paddingVertical: rh(13),
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   ctaSecondaryText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: colors.primaryDark,
   },
 });

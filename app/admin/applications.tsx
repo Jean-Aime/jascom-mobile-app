@@ -35,7 +35,7 @@ export default function AdminApplicationsScreen() {
         <View style={styles.loadingWrap}><Text variant="body" className="text-neutral-400">Loading...</Text></View>
       ) : data && data.applications.length > 0 ? (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-          {data.applications.map((app) => {
+          {data.applications.map((app: any) => {
             const job = app.job;
             const applicant = app.applicant;
             return (

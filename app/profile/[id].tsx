@@ -20,6 +20,7 @@ import { usePresence, useStartConversation } from '@/src/hooks/useSmartPlatform'
 import {
   usePublicProfile, usePublicProfileSkills,
   usePublicProfileExperience, usePublicProfileReviews,
+  usePublicProfileEducation, usePublicProfileCertificates,
 } from '@/src/hooks/useJobSeeker';
 import { OnlineStatus } from '@/src/components/ui/OnlineStatus';
 import { GuestSignInModal } from '@/src/components/feedback/GuestSignInModal';
@@ -44,6 +45,8 @@ export default function UserProfileScreen() {
   const { data: profile, isLoading } = usePublicProfile(id ?? '');
   const { data: skills = [] } = usePublicProfileSkills(id ?? '');
   const { data: experience = [] } = usePublicProfileExperience(id ?? '');
+  const { data: education = [] } = usePublicProfileEducation(id ?? '');
+  const { data: certificates = [] } = usePublicProfileCertificates(id ?? '');
   const { data: reviews = [] } = usePublicProfileReviews(id ?? '');
   const isGuest = useAuthStore((s) => s.isGuest);
   const [showGuestModal, setShowGuestModal] = useState(false);
@@ -423,6 +426,117 @@ export default function UserProfileScreen() {
                 </View>
               ))}
             </View>
+          </View>
+        ) : null}
+
+        {/* ── Education ── */}
+        {education.length > 0 ? (
+          <View style={s.section}>
+            <View style={s.sectionHeader}>
+              <View style={s.sectionTitleRow}>
+                <View style={s.sectionAccent} />
+                <Text style={s.sectionTitle}>Education</Text>
+              </View>
+              <View style={s.expCountPill}>
+                <Text style={s.expCountText}>{education.length} {education.length === 1 ? 'record' : 'records'}</Text>
+              </View>
+            </View>
+
+            <View style={s.timeline}>
+              {education.map((edu, i) => (
+                <View key={edu.id ?? i} style={s.timelineRow}>
+                  <View style={s.timelineLeft}>
+                    <View style={[s.timelineDotOuter, { borderColor: '#7C3AED' }]}>
+                      <View style={[s.timelineDotInner, { backgroundColor: '#7C3AED' }]} />
+                    </View>
+                    {i < education.length - 1 ? (
+                      <View style={[s.timelineLine, { backgroundColor: '#DDD6FE' }]} />
+                    ) : null}
+                  </View>
+
+                  <View style={[s.timelineCard, i < education.length - 1 && { marginBottom: 16 }]}>
+                    <View style={s.timelineCardHeader}>
+                      <View style={[s.timelineIconBox, { backgroundColor: '#F5F3FF' }]}>
+                        <Award size={15} color="#7C3AED" strokeWidth={2} />
+                      </View>
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={s.expPosition}>{edu.degree}{edu.field_of_study ? ` in ${edu.field_of_study}` : ''}</Text>
+                        <Text style={[s.expCompany, { color: '#7C3AED' }]}>{edu.institution}</Text>
+                      </View>
+                      {edu.is_current ? (
+                        <View style={s.currentBadge}>
+                          <Text style={s.currentBadgeText}>Now</Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    {(edu.start_date || edu.end_date) ? (
+                      <View style={s.expDateRow}>
+                        <Calendar size={11} color="#94A3B8" strokeWidth={2} />
+                        <Text style={s.expDateText}>
+                          {edu.start_date ?? ''}
+                          {edu.end_date
+                            ? ` – ${edu.end_date}`
+                            : edu.is_current ? ' – Present' : ''}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {edu.description ? (
+                      <Text style={s.expDesc}>{edu.description}</Text>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {/* ── Certificates ── */}
+        {certificates.length > 0 ? (
+          <View style={s.section}>
+            <View style={s.sectionHeader}>
+              <View style={s.sectionTitleRow}>
+                <View style={[s.sectionAccent, { backgroundColor: '#F59E0B' }]} />
+                <Text style={s.sectionTitle}>Certificates</Text>
+              </View>
+              <View style={s.expCountPill}>
+                <Text style={s.expCountText}>{certificates.length} {certificates.length === 1 ? 'certificate' : 'certificates'}</Text>
+              </View>
+            </View>
+
+            {certificates.map((cert, i) => (
+              <View key={cert.id ?? i} style={[s.reviewCard, i < certificates.length - 1 && { marginBottom: 12 }]}>  
+                <View style={s.reviewHeader}>
+                  <View style={[s.timelineIconBox, { backgroundColor: '#FFFBEB' }]}>
+                    <Award size={16} color="#F59E0B" strokeWidth={2} />
+                  </View>
+                  <View style={s.reviewMeta}>
+                    <Text style={s.reviewAuthor}>{cert.title}</Text>
+                    <Text style={[s.reviewDate, { marginTop: 2 }]}>{cert.issuing_organization}</Text>
+                  </View>
+                </View>
+                <View style={[s.reviewCommentWrap, { marginTop: 8, paddingTop: 8 }]}>
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    {cert.issue_date ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Calendar size={11} color="#94A3B8" strokeWidth={2} />
+                        <Text style={s.reviewDate}>Issued {cert.issue_date}</Text>
+                      </View>
+                    ) : null}
+                    {cert.expiration_date ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Calendar size={11} color="#EF4444" strokeWidth={2} />
+                        <Text style={[s.reviewDate, { color: '#EF4444' }]}>Expires {cert.expiration_date}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  {cert.credential_id ? (
+                    <Text style={[s.reviewDate, { marginTop: 4 }]}>ID: {cert.credential_id}</Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
 

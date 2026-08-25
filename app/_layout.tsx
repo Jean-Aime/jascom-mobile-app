@@ -1,3 +1,7 @@
+import { patchShadowWarnings } from '@/src/lib/suppressWarnings';
+// Suppress NativeWind/RNW shadow deprecation warnings as early as possible
+patchShadowWarnings();
+
 import { useEffect, useRef } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';

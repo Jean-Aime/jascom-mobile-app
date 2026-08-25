@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
+import { shadow } from '@/src/lib/shadow';
 
 const MOBILE_MAX_WIDTH = 430;
 
@@ -16,10 +17,7 @@ export function MobileFrame({ children }: { children: ReactNode }) {
           overflow: 'hidden',
           backgroundColor: '#F8FAFC',
           // subtle shadow so the phone frame stands out on wide screens
-          shadowColor: '#000',
-          shadowOpacity: 0.18,
-          shadowRadius: 32,
-          shadowOffset: { width: 0, height: 0 },
+          ...shadow('2xl'),
         }}
       >
         {children}

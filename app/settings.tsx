@@ -1,8 +1,4 @@
-import {
-  View, ScrollView, StyleSheet, Pressable,
-  Alert, Platform, Switch,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, ScrollView, StyleSheet, Pressable, Alert, Switch } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/src/store/authStore';
@@ -11,8 +7,9 @@ import { Avatar } from '@/src/components/ui/Avatar';
 import { Text } from '@/src/components/ui/Text';
 import {
   Bell, Lock, Globe, Moon, HelpCircle, FileText,
-  Shield, LogOut, ChevronRight, User, MapPin, Edit3,
+  Shield, LogOut, ChevronRight, User, MapPin, Edit3, ChevronLeft,
 } from 'lucide-react-native';
+import { colors, spacing, shadows, radii } from '@/src/styles/tokens';
 import { rw, rh, hp } from '@/src/utils/responsive';
 
 type SettingItem = {
@@ -26,13 +23,13 @@ type SettingItem = {
 };
 
 export default function SettingsScreen() {
-  const insets  = useSafeAreaInsets();
-  const user    = useAuthStore((s) => s.user);
+  const insets = useSafeAreaInsets();
+  const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const signOut = useAuthStore((s) => s.signOut);
-  const darkMode             = useSettingsStore((s) => s.darkMode);
+  const darkMode = useSettingsStore((s) => s.darkMode);
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
-  const setDarkMode             = useSettingsStore((s) => s.setDarkMode);
+  const setDarkMode = useSettingsStore((s) => s.setDarkMode);
   const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
 
   const handleSignOut = () => {
@@ -65,87 +62,89 @@ export default function SettingsScreen() {
     {
       title: 'Account',
       items: [
-        { icon: User,   label: 'Personal Information', color: '#2563EB', bg: '#EFF6FF' },
-        { icon: Lock,   label: 'Password & Security',  color: '#14B8A6', bg: '#F0FDFA' },
-        { icon: Shield, label: 'Verification',          color: '#F59E0B', bg: '#FFFBEB' },
+        { icon: User,   label: 'Personal Information', color: colors.primary, bg: colors.primaryLight },
+        { icon: Lock,   label: 'Password & Security',  color: colors.info, bg: colors.infoLight },
+        { icon: Shield, label: 'Verification',          color: colors.warning, bg: colors.warningLight },
       ],
     },
     {
       title: 'Preferences',
       items: [
-        { icon: Bell,   label: 'Notifications',    color: '#EF4444', bg: '#FEF2F2', toggle: true, value: notificationsEnabled, onToggle: setNotificationsEnabled },
-        { icon: Globe,  label: 'Language & Region', color: '#2563EB', bg: '#EFF6FF' },
-        { icon: Moon,   label: 'Dark Mode',         color: '#64748B', bg: '#F8FAFC', toggle: true, value: darkMode, onToggle: setDarkMode },
-        { icon: MapPin, label: 'Location Settings', color: '#14B8A6', bg: '#F0FDFA' },
+        { icon: Bell,   label: 'Notifications',    color: colors.danger, bg: colors.dangerLight, toggle: true, value: notificationsEnabled, onToggle: setNotificationsEnabled },
+        { icon: Globe,  label: 'Language & Region', color: colors.primary, bg: colors.primaryLight },
+        { icon: Moon,   label: 'Dark Mode',         color: colors.neutral, bg: colors.neutralLight, toggle: true, value: darkMode, onToggle: setDarkMode },
+        { icon: MapPin, label: 'Location Settings', color: colors.info, bg: colors.infoLight },
       ],
     },
     {
       title: 'Support',
       items: [
-        { icon: HelpCircle, label: 'Help Center',    color: '#2563EB', bg: '#EFF6FF' },
-        { icon: FileText,   label: 'Terms & Privacy', color: '#64748B', bg: '#F8FAFC' },
+        { icon: HelpCircle, label: 'Help Center',    color: colors.primary, bg: colors.primaryLight },
+        { icon: FileText,   label: 'Terms & Privacy', color: colors.neutral, bg: colors.neutralLight },
       ],
     },
   ];
 
   const displayName = profile?.full_name ?? user?.email?.split('@')[0] ?? 'User';
-  const roleLabel   = profile?.role?.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()) ?? 'User';
+  const roleLabel = profile?.role?.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()) ?? 'User';
 
   return (
-    <View style={styles.container}>
-      {/* Gradient hero header */}
-      <LinearGradient
-        colors={['#0F172A', '#1E3A8A']}
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-        style={[styles.hero, { paddingTop: insets.top + rh(16) }]}
-      >
-        <View style={styles.heroContent}>
-          <Avatar name={displayName} uri={profile?.avatar_url} size={rw(64)} />
-          <View style={styles.heroInfo}>
-            <Text style={styles.heroName} numberOfLines={1}>{displayName}</Text>
-            <Text style={styles.heroEmail} numberOfLines={1}>{user?.email ?? ''}</Text>
-            <View style={styles.heroRolePill}>
-              <Text style={styles.heroRoleText}>{roleLabel}</Text>
+    <View style={s.container}>
+      {/* ═══ HEADER ═══ */}
+      <View style={[s.headerArea, { paddingTop: insets.top + rh(8) }]}>
+        <View style={s.headerRow}>
+          <Pressable onPress={() => router.back()} style={s.backBtn} hitSlop={8}>
+            <ChevronLeft size={rw(22)} color={colors.textPrimary} strokeWidth={2.5} />
+          </Pressable>
+          <Text style={s.pageTitle}>Settings</Text>
+          <View style={{ width: rw(36) }} />
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={[s.scroll, { paddingHorizontal: hp(), paddingBottom: insets.bottom + rh(32) }]} showsVerticalScrollIndicator={false}>
+        {/* ═══ PROFILE CARD ═══ */}
+        <View style={s.profileCard}>
+          <Avatar name={displayName} uri={profile?.avatar_url} size={rw(56)} />
+          <View style={s.profileInfo}>
+            <Text style={s.profileName} numberOfLines={1}>{displayName}</Text>
+            <Text style={s.profileEmail} numberOfLines={1}>{user?.email ?? ''}</Text>
+            <View style={s.roleBadge}>
+              <Text style={s.roleBadgeText}>{roleLabel}</Text>
             </View>
           </View>
-          <Pressable onPress={() => router.push('/profile-edit')} style={styles.heroEditBtn} hitSlop={8}>
-            <Edit3 size={rw(16)} color="#fff" strokeWidth={2} />
+          <Pressable onPress={() => router.push('/profile-edit')} style={s.editBtn} hitSlop={8}>
+            <Edit3 size={rw(16)} color={colors.primary} strokeWidth={2} />
           </Pressable>
         </View>
-      </LinearGradient>
 
-      <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingHorizontal: hp(), paddingBottom: insets.bottom + rh(32) }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Sections */}
+        {/* ═══ SECTIONS ═══ */}
         {sections.map((section) => (
-          <View key={section.title} style={styles.section}>
-            <Text style={styles.sectionLabel}>{section.title.toUpperCase()}</Text>
-            <View style={styles.sectionCard}>
+          <View key={section.title} style={s.section}>
+            <Text style={s.sectionLabel}>{section.title.toUpperCase()}</Text>
+            <View style={s.sectionCard}>
               {section.items.map((item, i) => (
                 <Pressable
                   key={item.label}
                   onPress={() => !item.toggle && handlePress(item.label)}
                   style={({ pressed }) => [
-                    styles.row,
-                    i < section.items.length - 1 && styles.rowBorder,
+                    s.row,
+                    i < section.items.length - 1 && s.rowBorder,
                     !item.toggle && pressed && { opacity: 0.7 },
                   ]}
                 >
-                  <View style={[styles.rowIcon, { backgroundColor: item.bg }]}>
+                  <View style={[s.rowIcon, { backgroundColor: item.bg }]}>
                     <item.icon size={rw(18)} color={item.color} strokeWidth={2} />
                   </View>
-                  <Text style={styles.rowLabel}>{item.label}</Text>
+                  <Text style={s.rowLabel}>{item.label}</Text>
                   {item.toggle ? (
                     <Switch
                       value={item.value}
                       onValueChange={item.onToggle}
-                      trackColor={{ false: '#E2E8F0', true: '#BFDBFE' }}
-                      thumbColor={item.value ? '#2563EB' : '#94A3B8'}
+                      trackColor={{ false: colors.border, true: colors.primaryBorder }}
+                      thumbColor={item.value ? colors.primary : colors.textPlaceholder}
                     />
                   ) : (
-                    <ChevronRight size={rw(17)} color="#CBD5E1" strokeWidth={2} />
+                    <ChevronRight size={rw(17)} color={colors.border} strokeWidth={2} />
                   )}
                 </Pressable>
               ))}
@@ -153,66 +152,54 @@ export default function SettingsScreen() {
           </View>
         ))}
 
-        {/* Sign out */}
-        <Pressable
-          onPress={handleSignOut}
-          style={({ pressed }) => [styles.signOutBtn, pressed && { opacity: 0.8 }]}
-        >
-          <LogOut size={rw(18)} color="#EF4444" strokeWidth={2} />
-          <Text style={[styles.signOutText, { marginLeft: rw(8) }]}>Sign Out</Text>
+        {/* ═══ SIGN OUT ═══ */}
+        <Pressable onPress={handleSignOut} style={({ pressed }) => [s.signOutBtn, pressed && { opacity: 0.8 }]}>
+          <LogOut size={rw(18)} color={colors.danger} strokeWidth={2} />
+          <Text style={s.signOutText}>Sign Out</Text>
         </Pressable>
 
-        <Text style={styles.version}>JACOM CONNECT v1.0.0</Text>
+        <Text style={s.version}>JACOM CONNECT v1.0.0</Text>
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container:    { flex: 1, backgroundColor: '#F8FAFC' },
+// ═══════════════════════════════════════════════════════════════════════════════
+// STYLES
+// ═══════════════════════════════════════════════════════════════════════════════
 
-  // ── Hero ──
-  hero:         { paddingHorizontal: hp(), paddingBottom: rh(24) },
-  heroContent:  { flexDirection: 'row', alignItems: 'center' },
-  heroInfo:     { flex: 1, marginLeft: rw(14) },
-  heroName:     { fontSize: 18, fontWeight: '700', color: '#fff', letterSpacing: -0.3 },
-  heroEmail:    { fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: rh(2) },
-  heroRolePill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: rw(8), paddingHorizontal: rw(8), paddingVertical: rh(2), marginTop: rh(6) },
-  heroRoleText: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.9)' },
-  heroEditBtn:  {
-    width: rw(34), height: rw(34), borderRadius: rw(10),
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center', justifyContent: 'center',
-  },
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg },
 
-  scroll:       { paddingTop: rh(20) },
+  // ── Header ──
+  headerArea:{ paddingHorizontal: hp(), marginBottom: spacing.sm },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn:   { width: rw(36), height: rw(36), borderRadius: radii.lg, backgroundColor: colors.bgSubtle, alignItems: 'center', justifyContent: 'center' },
+  pageTitle: { fontSize: 20, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.3 },
+
+  // ── Scroll ──
+  scroll:    { paddingTop: spacing.lg },
+
+  // ── Profile Card ──
+  profileCard:{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgCard, borderRadius: radii['2xl'], padding: spacing.lg, marginBottom: spacing.xl, borderWidth: 1, borderColor: colors.borderLight, ...shadows.card },
+  profileInfo:{ flex: 1, marginLeft: spacing.md },
+  profileName:{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.2 },
+  profileEmail:{ fontSize: 12, color: colors.textPlaceholder, marginTop: 2 },
+  roleBadge:  { alignSelf: 'flex-start', backgroundColor: colors.infoLight, borderRadius: radii.sm, paddingHorizontal: spacing.sm, paddingVertical: rh(2), marginTop: rh(6) },
+  roleBadgeText: { fontSize: 11, fontWeight: '600', color: colors.infoDark },
+  editBtn:    { width: rw(36), height: rw(36), borderRadius: radii.md, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
 
   // ── Sections ──
-  section:      { marginBottom: rh(20) },
-  sectionLabel: { fontSize: 11, fontWeight: '700', color: '#94A3B8', letterSpacing: 0.8, marginBottom: rh(8), marginLeft: rw(4) },
-  sectionCard:  {
-    backgroundColor: '#fff',
-    borderRadius: rw(14),
-    overflow: 'hidden',
-    ...Platform.select({
-      ios:     { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 },
-      android: { elevation: 1 },
-      web:     { boxShadow: '0 1px 6px rgba(0,0,0,0.05)' },
-    }),
-  },
-  row:          { flexDirection: 'row', alignItems: 'center', paddingHorizontal: rw(14), paddingVertical: rh(13) },
-  rowBorder:    { borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  rowIcon:      { width: rw(36), height: rw(36), borderRadius: rw(10), alignItems: 'center', justifyContent: 'center', marginRight: rw(12) },
-  rowLabel:     { flex: 1, fontSize: 14, fontWeight: '500', color: '#1E293B' },
+  section:      { marginBottom: spacing.xl },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.textPlaceholder, letterSpacing: 0.8, marginBottom: spacing.sm, marginLeft: rw(4) },
+  sectionCard:  { backgroundColor: colors.bgCard, borderRadius: radii.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.borderLight, ...shadows.card },
+  row:          { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  rowBorder:    { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+  rowIcon:      { width: rw(36), height: rw(36), borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
+  rowLabel:     { flex: 1, fontSize: 14, fontWeight: '500', color: colors.textSecondary },
 
-  // ── Sign out ──
-  signOutBtn:   {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: rh(14), borderRadius: rw(14),
-    borderWidth: 1.5, borderColor: '#FECACA', backgroundColor: '#FFF5F5',
-    marginBottom: rh(16),
-  },
-  signOutText:  { fontSize: 14, fontWeight: '600', color: '#EF4444' },
-  version:      { fontSize: 12, color: '#CBD5E1', textAlign: 'center', marginBottom: rh(8) },
+  // ── Sign Out ──
+  signOutBtn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: rh(14), borderRadius: radii.xl, borderWidth: 1.5, borderColor: colors.dangerBorder, backgroundColor: colors.dangerLight, marginBottom: spacing.lg, gap: rw(8) },
+  signOutText:  { fontSize: 14, fontWeight: '600', color: colors.danger },
+  version:      { fontSize: 12, color: colors.border, textAlign: 'center', marginBottom: spacing.sm },
 });

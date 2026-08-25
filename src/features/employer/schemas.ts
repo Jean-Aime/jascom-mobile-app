@@ -1,5 +1,43 @@
 import { z } from 'zod';
 
+// ── Per-step schemas for the company registration wizard ──
+
+export const companyBasicsSchema = z.object({
+  name: z.string().min(1, 'Company name is required'),
+  industry: z.string().optional(),
+  employee_count: z.number().min(0).optional(),
+  founded_year: z.number().min(1800).max(new Date().getFullYear()).optional(),
+  description: z.string().max(2000, 'Description is too long').optional(),
+});
+
+export const companyMissionSchema = z.object({
+  mission: z.string().max(500, 'Mission is too long').optional(),
+  vision: z.string().max(500, 'Vision is too long').optional(),
+});
+
+export const companyContactSchema = z.object({
+  email: z.string().email('Must be a valid email').optional().or(z.literal('')),
+  phone: z.string().optional(),
+  website: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  country: z.string().optional(),
+  province: z.string().optional(),
+  district: z.string().optional(),
+  sector: z.string().optional(),
+  address: z.string().optional(),
+});
+
+export const companyBrandingSchema = z.object({
+  logo_url: z.string().optional(),
+  cover_photo_url: z.string().optional(),
+});
+
+export const companySocialSchema = z.object({
+  linkedin_url: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  twitter_url: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  facebook_url: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  instagram_url: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+});
+
 export const companyProfileSchema = z.object({
   name: z.string().min(1, 'Company name is required'),
   industry: z.string().optional(),
@@ -52,5 +90,10 @@ export const interviewSchema = z.object({
 });
 
 export type CompanyProfileValues = z.infer<typeof companyProfileSchema>;
+export type CompanyBasicsValues = z.infer<typeof companyBasicsSchema>;
+export type CompanyMissionValues = z.infer<typeof companyMissionSchema>;
+export type CompanyContactValues = z.infer<typeof companyContactSchema>;
+export type CompanyBrandingValues = z.infer<typeof companyBrandingSchema>;
+export type CompanySocialValues = z.infer<typeof companySocialSchema>;
 export type JobPostValues = z.infer<typeof jobPostSchema>;
 export type InterviewValues = z.infer<typeof interviewSchema>;

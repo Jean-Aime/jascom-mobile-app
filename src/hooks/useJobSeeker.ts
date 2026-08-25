@@ -706,6 +706,42 @@ export function usePublicProfileReviews(userId: string) {
   });
 }
 
+// ---- Public Education (by user ID) ----
+
+export function usePublicProfileEducation(userId: string) {
+  return useQuery({
+    queryKey: ['public-profile-education', userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('education')
+        .select('*')
+        .eq('user_id', userId)
+        .order('start_date', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Education[];
+    },
+    enabled: !!userId,
+  });
+}
+
+// ---- Public Certificates (by user ID) ----
+
+export function usePublicProfileCertificates(userId: string) {
+  return useQuery({
+    queryKey: ['public-profile-certificates', userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('certificates')
+        .select('*')
+        .eq('user_id', userId)
+        .order('issue_date', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as Certificate[];
+    },
+    enabled: !!userId,
+  });
+}
+
 // ---- Public Company (by ID) ----
 
 export function usePublicCompany(id: string) {

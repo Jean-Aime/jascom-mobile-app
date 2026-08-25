@@ -668,7 +668,7 @@ export function useAdminSendNotification() {
 
       const { data: users } = await audienceQuery;
       if (users && users.length > 0) {
-        const notifs = users.map((u) => ({
+        const notifs = users.map((u: any) => ({
           user_id: u.id,
           type: 'announcement',
           title: params.title,
